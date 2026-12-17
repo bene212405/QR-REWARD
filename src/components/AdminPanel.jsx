@@ -62,7 +62,7 @@ export function AdminPanel({ onSettingsUpdated }) {
       if (res.status === 401) {
         sessionStorage.removeItem('fuzzmade_admin_pin');
         setAdminPin('');
-        setAuthError('Invalid PIN. Default PIN is 1234.');
+        setAuthError('Invalid PIN!!!.');
         return;
       }
       const data = await res.json().catch(() => ({}));
@@ -256,7 +256,7 @@ export function AdminPanel({ onSettingsUpdated }) {
           <input
             type="password"
             inputMode="numeric"
-            placeholder="Enter Admin PIN (default: 1234)"
+            placeholder="Enter Secret PIN"
             className="input-field"
             value={pinInput}
             onChange={(e) => setPinInput(e.target.value)}

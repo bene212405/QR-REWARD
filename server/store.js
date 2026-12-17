@@ -27,7 +27,7 @@ const DEFAULT_DB = {
     final6Reward: '20% OFF Your Next Bouquet or Free Mini Fuzzy Stem',
     minSpendNote: '1 petal stamp per bouquet order (min. ₱350)',
     messengerUrl: 'https://m.me/',
-    adminPin: '1234',
+    adminPin: '0827',
   },
   customers: [
     {
