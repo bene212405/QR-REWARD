@@ -124,35 +124,53 @@ async function ensurePgTable(pool) {
 }
 
 function getSupabaseRestConfig() {
-  const url =
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
-  if (url && key) {
-    return { url: url.replace(/\/$/, ''), key };
-  }
+  const envKeys = Object.keys(process.env);
+  const urlKey =
+    ['SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'VITE_SUPABASE_URL'].find(
+      (k) => process.env[k] && String(process.env[k]).trim()
+    ) ||
+    envKeys.find(
+      (k) => k.endsWith('SUPABASE_URL') && process.env[k] && String(process.env[k]).trim()
+    );
 
-  for (const envKey of Object.keys(process.env)) {
-    if (envKey.endsWith('_SUPABASE_URL') && process.env[envKey]) {
-      const prefix = envKey.slice(0, -'_SUPABASE_URL'.length);
-      const roleKey =
-        process.env[`${prefix}_SUPABASE_SERVICE_ROLE_KEY`] ||
-        process.env[`${prefix}_SUPABASE_SECRET_KEY`] ||
-        process.env[`${prefix}_SUPABASE_ANON_KEY`];
-      if (roleKey) {
-        return { url: process.env[envKey].replace(/\/$/, ''), key: roleKey };
-      }
-    }
+  const keyKey =
+    [
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'SUPABASE_SECRET_KEY',
+      'SUPABASE_ANON_KEY',
+      'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      'VITE_SUPABASE_ANON_KEY',
+      'SUPABASE_PUBLISHABLE_DEFAULT_KEY',
+      'SUPABASE_PUBLISHABLE_KEY',
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY',
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+      'VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY',
+      'VITE_SUPABASE_PUBLISHABLE_KEY',
+    ].find((k) => process.env[k] && String(process.env[k]).trim()) ||
+    envKeys.find(
+      (k) =>
+        k.includes('SUPABASE') &&
+        k.endsWith('_KEY') &&
+        process.env[k] &&
+        String(process.env[k]).trim()
+    );
+
+  if (urlKey && keyKey) {
+    return {
+      url: String(process.env[urlKey]).trim().replace(/\/$/, ''),
+      key: String(process.env[keyKey]).trim(),
+    };
   }
   return null;
+}
+
+export function getDetectedDbEnvNames() {
+  return Object.keys(process.env)
+    .filter((k) =>
+      /(SUPABASE|POSTGRES|DATABASE_URL|REDIS|KV_REST|KV_URL)/i.test(k) &&
+      Boolean(process.env[k] && String(process.env[k]).trim())
+    )
+    .sort();
 }
 
 function getRestRedisConfig() {

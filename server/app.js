@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import QRCode from 'qrcode';
-import { readDb, writeDb, normalizePhone, generateCode, getStorageMode } from './store.js';
+import { readDb, writeDb, normalizePhone, generateCode, getStorageMode, getDetectedDbEnvNames } from './store.js';
 
 const app = express();
 app.use(cors());
@@ -26,7 +26,11 @@ const requireAdmin = asyncRoute(async (req, res, next) => {
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, storageMode: getStorageMode() });
+  res.json({
+    ok: true,
+    storageMode: getStorageMode(),
+    detectedDbEnvNames: getDetectedDbEnvNames(),
+  });
 });
 
 app.get(
@@ -228,6 +232,7 @@ app.get(
 
     res.json({
       storageMode: getStorageMode(),
+      detectedDbEnvNames: getDetectedDbEnvNames(),
       settings: db.settings,
       customers: db.customers,
       claimCodes: db.claimCodes,

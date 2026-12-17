@@ -314,8 +314,16 @@ export function AdminPanel({ onSettingsUpdated }) {
           }}
         >
           <strong>Temporary Storage Mode:</strong> No cloud database connected yet, so QR codes &amp; stamps cannot sync
-          across requests. Connect <strong>Supabase</strong> (or <strong>Redis</strong>) in Vercel Project &rarr;{' '}
-          <em>Storage</em>, then <strong>Redeploy</strong>.
+          across requests. Add both Supabase URL &amp; Key in Vercel &rarr; <em>Settings &rarr; Environment Variables</em>,
+          then click <strong>Redeploy</strong>.
+          <div style={{ marginTop: '6px', fontSize: '0.76rem', opacity: 0.9 }}>
+            Detected DB env vars in this build:{' '}
+            <code>
+              {overview.detectedDbEnvNames?.length
+                ? overview.detectedDbEnvNames.join(', ')
+                : 'None (Redeploy needed after saving variables)'}
+            </code>
+          </div>
         </div>
       ) : (
         <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end' }}>
