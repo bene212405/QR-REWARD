@@ -81,7 +81,7 @@ function LandscapeThankYouCard({ entry, qrDataUrl, settings, compact = false }) 
               textTransform: 'uppercase',
             }}
           >
-            Thank You for Your Order!
+            Thank You So Much!!!
           </div>
           <div style={{ fontSize: compact ? '0.65rem' : '0.73rem', color: '#43342C', marginTop: '2px', lineHeight: 1.3 }}>
             Scan the QR to collect <strong>1 Bouquet Stamp</strong>.
