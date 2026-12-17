@@ -209,9 +209,40 @@ body {
   animation: gentleFloat 2.8s ease-in-out infinite;
 }
 
+.bulk-print-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bulk-slip-card {
+  background: #fcf9f3;
+  border: 1.5px dashed #9a7e63;
+  border-radius: 14px;
+  padding: 12px 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
 @media print {
   body {
     background: #ffffff !important;
+  }
+  .app-shell {
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
   .no-print {
     display: none !important;
@@ -220,5 +251,36 @@ body {
     display: block !important;
     box-shadow: none !important;
     border: 1.5px dashed #9a7e63 !important;
+  }
+  .print-bulk-active {
+    display: block !important;
+  }
+  .bulk-page-sheet {
+    break-after: page;
+    page-break-after: always;
+  }
+  .bulk-page-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .bulk-print-grid-4 {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6mm !important;
+  }
+  .bulk-print-grid-4 .bulk-slip-card {
+    min-height: 132mm !important;
+    padding: 7mm 6mm !important;
+    border-radius: 8px !important;
+  }
+  .bulk-print-grid-6 {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 4.5mm !important;
+  }
+  .bulk-print-grid-6 .bulk-slip-card {
+    min-height: 87mm !important;
+    padding: 4.5mm 5mm !important;
+    border-radius: 8px !important;
   }
 }

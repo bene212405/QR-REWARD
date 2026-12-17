@@ -229,7 +229,7 @@ export default function App() {
     !needsRegistration;
 
   return (
-    <div style={{ maxWidth: '580px', margin: '0 auto', padding: '18px 16px 52px' }}>
+    <div className="app-shell" style={{ maxWidth: '580px', margin: '0 auto', padding: '18px 16px 52px' }}>
       {/* Seller-only header when visiting /admin */}
       {isAdminRoute && (
         <header

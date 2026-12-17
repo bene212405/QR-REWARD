@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Check,
   Copy,
   Download,
   Gift,
+  LayoutGrid,
   Lock,
   Plus,
   Printer,
@@ -33,6 +35,10 @@ export function AdminPanel({ onSettingsUpdated }) {
   const [codeFilter, setCodeFilter] = useState('all'); // 'all' | 'active' | 'claimed'
   const [selectedCode, setSelectedCode] = useState(null);
   const [selectedQrUrl, setSelectedQrUrl] = useState('');
+  const [bulkSelectedCodes, setBulkSelectedCodes] = useState([]);
+  const [bulkPerPage, setBulkPerPage] = useState(4); // 4 or 6 slips per A4 page
+  const [bulkQrMap, setBulkQrMap] = useState({});
+  const [printMode, setPrintMode] = useState('single'); // 'single' | 'bulk'
   const [shopQrUrl, setShopQrUrl] = useState('');
   const [copiedId, setCopiedId] = useState('');
   const [toast, setToast] = useState(null); // { type: 'ok' | 'err', text: string }
@@ -111,6 +117,63 @@ export function AdminPanel({ onSettingsUpdated }) {
       .catch(() => {});
   }, [originUrl, adminPin]);
 
+  useEffect(() => {
+    if (!originUrl || bulkSelectedCodes.length === 0) return;
+    let cancelled = false;
+    const missing = bulkSelectedCodes.filter((code) => !bulkQrMap[code]);
+    if (missing.length === 0) return;
+
+    Promise.all(
+      missing.map(async (code) => {
+        const url = `${originUrl}/?claim=${encodeURIComponent(code)}`;
+        const dataUrl = await QRCode.toDataURL(url, {
+          width: 360,
+          margin: 1,
+          color: {
+            dark: '#4A3B32',
+            light: '#FAF6EE',
+          },
+        });
+        return [code, dataUrl];
+      })
+    )
+      .then((entries) => {
+        if (cancelled) return;
+        setBulkQrMap((prev) => {
+          const next = { ...prev };
+          for (const [code, dataUrl] of entries) {
+            next[code] = dataUrl;
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bulkSelectedCodes, originUrl, bulkQrMap]);
+
+  const triggerPrint = (mode) => {
+    setPrintMode(mode);
+    setTimeout(() => {
+      window.print();
+    }, 80);
+  };
+
+  const toggleBulkCode = (code) => {
+    setBulkSelectedCodes((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
+  };
+
+  const selectActiveForBulk = (limit = null) => {
+    const activeCodes = (overview?.claimCodes || [])
+      .filter((c) => c.status === 'active')
+      .map((c) => c.code);
+    setBulkSelectedCodes(limit ? activeCodes.slice(0, limit) : activeCodes);
+  };
+
   const handleLogin = (e) => {
     e.preventDefault();
     fetchOverview(pinInput.trim());
@@ -133,6 +196,17 @@ export function AdminPanel({ onSettingsUpdated }) {
       if (data.created?.[0]) {
         setSelectedCode(data.created[0]);
       }
+      if (data.created?.length > 1) {
+        setBulkSelectedCodes(data.created.map((c) => c.code));
+        if (data.created.length === 6 || data.created.length === 12) {
+          setBulkPerPage(6);
+        } else if (data.created.length === 4) {
+          setBulkPerPage(4);
+        }
+      } else if (data.created?.[0]) {
+        const newCode = data.created[0].code;
+        setBulkSelectedCodes((prev) => (prev.includes(newCode) ? prev : [newCode, ...prev]));
+      }
       showToast(`Generated ${data.created?.length || 1} claim QR code(s).`);
       fetchOverview(adminPin);
     }
@@ -144,6 +218,7 @@ export function AdminPanel({ onSettingsUpdated }) {
       headers: { 'x-admin-pin': adminPin },
     });
     if (selectedCode?.code === code) setSelectedCode(null);
+    setBulkSelectedCodes((prev) => prev.filter((c) => c !== code));
     showToast(`Deleted code ${code}.`);
     fetchOverview(adminPin);
   };
@@ -446,9 +521,9 @@ export function AdminPanel({ onSettingsUpdated }) {
                   aria-label="How many QR codes to generate"
                 >
                   <option value={1}>1 Claim QR</option>
-                  <option value={3}>3 Claim QRs (Batch)</option>
-                  <option value={5}>5 Claim QRs (Batch)</option>
-                  <option value={10}>10 Claim QRs (Batch)</option>
+                  <option value={4}>4 Claim QRs (1 A4 Sheet)</option>
+                  <option value={6}>6 Claim QRs (1 A4 Sheet)</option>
+                  <option value={12}>12 Claim QRs (2 A4 Sheets)</option>
                 </select>
               </div>
               <button type="submit" className="btn-sage">
@@ -460,7 +535,7 @@ export function AdminPanel({ onSettingsUpdated }) {
 
           {/* Selected Claim QR & Printable Thank-You Slip */}
           {selectedCode && (
-            <div className="brand-card print-only-slip" style={{ padding: '22px' }}>
+            <div className={`brand-card ${printMode === 'single' ? 'print-only-slip' : 'no-print'}`} style={{ padding: '22px' }}>
               <div style={{ textAlign: 'center', maxWidth: '340px', margin: '0 auto' }}>
                 <ShopLogo
                   shopName={overview.settings.shopName || 'FuzzMade by JY'}
@@ -545,13 +620,218 @@ export function AdminPanel({ onSettingsUpdated }) {
                   <Download size={15} />
                   Download QR PNG
                 </button>
-                <button type="button" className="btn-outline" onClick={() => window.print()}>
+                <button type="button" className="btn-outline" onClick={() => triggerPrint('single')}>
                   <Printer size={15} />
                   Print Thank-You Slip
                 </button>
               </div>
             </div>
           )}
+
+          {/* Bulk Print Sheet (4 or 6 Slips per A4 Page) */}
+          {(() => {
+            const codeById = new Map((overview.claimCodes || []).map((c) => [c.code, c]));
+            const bulkItems = bulkSelectedCodes.map((code) => codeById.get(code)).filter(Boolean);
+            const bulkPages = [];
+            for (let i = 0; i < bulkItems.length; i += bulkPerPage) {
+              bulkPages.push(bulkItems.slice(i, i + bulkPerPage));
+            }
+            const isSixUp = bulkPerPage === 6;
+
+            return (
+              <div className={`brand-card ${printMode === 'bulk' && bulkItems.length > 0 ? 'print-bulk-active' : 'no-print'}`} style={{ padding: '18px' }}>
+                <div
+                  className="no-print"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    marginBottom: bulkItems.length > 0 ? '14px' : '0',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '0.98rem' }}>
+                      <LayoutGrid size={16} color="var(--sage)" />
+                      <span>Bulk Print Sheet (A4)</span>
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--cocoa)', marginTop: '2px' }}>
+                      {bulkItems.length > 0
+                        ? `${bulkItems.length} slip(s) selected • ${bulkPages.length} A4 page(s) (${bulkPerPage} per page)`
+                        : 'Select claim codes below or generate a batch to print 4 or 6 slips on one A4 sheet.'}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className={bulkPerPage === 4 ? 'btn-primary' : 'btn-outline'}
+                      style={{ padding: '6px 11px', fontSize: '0.76rem', borderRadius: '999px' }}
+                      onClick={() => setBulkPerPage(4)}
+                    >
+                      4 / A4 (2×2)
+                    </button>
+                    <button
+                      type="button"
+                      className={bulkPerPage === 6 ? 'btn-primary' : 'btn-outline'}
+                      style={{ padding: '6px 11px', fontSize: '0.76rem', borderRadius: '999px' }}
+                      onClick={() => setBulkPerPage(6)}
+                    >
+                      6 / A4 (2×3)
+                    </button>
+                    {bulkItems.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-sage"
+                        style={{ padding: '7px 13px', fontSize: '0.8rem' }}
+                        onClick={() => triggerPrint('bulk')}
+                      >
+                        <Printer size={14} />
+                        Print A4 Sheet ({bulkItems.length})
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {bulkItems.length > 0 && (
+                  <div style={{ display: 'grid', gap: '16px' }}>
+                    {bulkPages.map((pageSlips, pageIdx) => (
+                      <div key={pageIdx} className="bulk-page-sheet">
+                        {bulkPages.length > 1 && (
+                          <div
+                            className="no-print"
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              color: 'var(--taupe)',
+                              marginBottom: '6px',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.08em',
+                            }}
+                          >
+                            A4 Page {pageIdx + 1} of {bulkPages.length}
+                          </div>
+                        )}
+                        <div className={`bulk-print-grid bulk-print-grid-${bulkPerPage}`}>
+                          {pageSlips.map((entry) => (
+                            <div key={entry.code} className="bulk-slip-card">
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                                <div
+                                  style={{
+                                    width: isSixUp ? '32px' : '38px',
+                                    height: isSixUp ? '32px' : '38px',
+                                    borderRadius: '50%',
+                                    overflow: 'hidden',
+                                    backgroundColor: '#EDE4D3',
+                                    border: '1.5px solid #C8B39B',
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  <img
+                                    src="/logo.jpg"
+                                    alt={overview.settings.shopName || 'FuzzMade by JY'}
+                                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                                  />
+                                </div>
+                                <div
+                                  className="font-serif-brand"
+                                  style={{
+                                    fontSize: isSixUp ? '1.05rem' : '1.22rem',
+                                    fontWeight: 700,
+                                    color: '#3F3028',
+                                    lineHeight: 1.05,
+                                    textAlign: 'left',
+                                  }}
+                                >
+                                  {overview.settings.shopName || 'FuzzMade by JY'}
+                                </div>
+                              </div>
+
+                              <div style={{ margin: isSixUp ? '4px 0 3px' : '6px 0 4px' }}>
+                                <div
+                                  style={{
+                                    fontSize: isSixUp ? '0.62rem' : '0.68rem',
+                                    fontWeight: 800,
+                                    color: '#617454',
+                                    letterSpacing: '0.08em',
+                                    textTransform: 'uppercase',
+                                  }}
+                                >
+                                  Thank You for Your Order!
+                                </div>
+                                <div style={{ fontSize: isSixUp ? '0.66rem' : '0.72rem', color: '#6B574C', marginTop: '2px' }}>
+                                  Scan QR to add <strong>1 Bouquet Stamp</strong>
+                                </div>
+                              </div>
+
+                              {bulkQrMap[entry.code] ? (
+                                <img
+                                  src={bulkQrMap[entry.code]}
+                                  alt={`QR ${entry.code}`}
+                                  style={{
+                                    width: isSixUp ? '106px' : '136px',
+                                    height: isSixUp ? '106px' : '136px',
+                                    borderRadius: '10px',
+                                    border: '1.5px solid #D4C1A8',
+                                    padding: '3px',
+                                    background: '#FAF6EE',
+                                  }}
+                                />
+                              ) : (
+                                <div
+                                  style={{
+                                    width: isSixUp ? '106px' : '136px',
+                                    height: isSixUp ? '106px' : '136px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '0.7rem',
+                                    color: 'var(--cocoa)',
+                                  }}
+                                >
+                                  Generating QR...
+                                </div>
+                              )}
+
+                              <div style={{ width: '100%', marginTop: isSixUp ? '4px' : '6px' }}>
+                                <div
+                                  style={{
+                                    fontSize: isSixUp ? '0.78rem' : '0.86rem',
+                                    fontWeight: 800,
+                                    letterSpacing: '0.07em',
+                                    color: '#3F3028',
+                                  }}
+                                >
+                                  {entry.code}
+                                </div>
+                                <div style={{ fontSize: isSixUp ? '0.62rem' : '0.68rem', color: '#6B574C', marginTop: '1px' }}>
+                                  {entry.orderNote}
+                                  {entry.customerHint ? ` • ${entry.customerHint}` : ''}
+                                </div>
+                                <div
+                                  style={{
+                                    marginTop: isSixUp ? '4px' : '6px',
+                                    paddingTop: isSixUp ? '4px' : '5px',
+                                    borderTop: '1px dashed #D4C1A8',
+                                    fontSize: isSixUp ? '0.58rem' : '0.64rem',
+                                    color: '#6B574C',
+                                    lineHeight: 1.25,
+                                  }}
+                                >
+                                  6/6 Reward: <strong>{overview.settings.final6Reward}</strong>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Claim Codes History */}
           <div className="brand-card no-print" style={{ padding: '18px' }}>
@@ -562,7 +842,7 @@ export function AdminPanel({ onSettingsUpdated }) {
                 alignItems: 'center',
                 gap: '8px',
                 flexWrap: 'wrap',
-                marginBottom: '12px',
+                marginBottom: '10px',
               }}
             >
               <h4 style={{ margin: 0, fontSize: '0.96rem' }}>Recent Order Claim Codes</h4>
@@ -584,11 +864,63 @@ export function AdminPanel({ onSettingsUpdated }) {
                 ))}
               </div>
             </div>
+
+            <div
+              style={{
+                display: 'flex',
+                gap: '6px',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                marginBottom: '12px',
+                paddingBottom: '10px',
+                borderBottom: '1px dashed var(--kraft-border)',
+                fontSize: '0.74rem',
+                color: 'var(--cocoa)',
+              }}
+            >
+              <span>Bulk Print Select:</span>
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                onClick={() => selectActiveForBulk(4)}
+              >
+                Top 4 Active
+              </button>
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                onClick={() => selectActiveForBulk(6)}
+              >
+                Top 6 Active
+              </button>
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                onClick={() => selectActiveForBulk(null)}
+              >
+                All Active
+              </button>
+              {bulkSelectedCodes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                  onClick={() => setBulkSelectedCodes([])}
+                >
+                  Clear ({bulkSelectedCodes.length})
+                </button>
+              )}
+            </div>
+
             <div style={{ display: 'grid', gap: '8px' }}>
               {overview.claimCodes
                 .filter((entry) => codeFilter === 'all' || entry.status === codeFilter)
                 .map((entry) => {
                 const isActive = entry.status === 'active';
+                const isBulkChecked = bulkSelectedCodes.includes(entry.code);
                 return (
                   <div
                     key={entry.code}
@@ -601,9 +933,16 @@ export function AdminPanel({ onSettingsUpdated }) {
                       padding: '10px 12px',
                       borderRadius: '12px',
                       background: selectedCode?.code === entry.code ? 'var(--bg-kraft)' : '#F8F4EC',
-                      border: '1px solid var(--kraft-border)',
+                      border: `1px solid ${isBulkChecked ? 'var(--sage)' : 'var(--kraft-border)'}`,
                     }}
                   >
+                    <input
+                      type="checkbox"
+                      checked={isBulkChecked}
+                      onChange={() => toggleBulkCode(entry.code)}
+                      title="Include in A4 Bulk Print Sheet"
+                      style={{ width: '16px', height: '16px', accentColor: 'var(--sage)', cursor: 'pointer' }}
+                    />
                     <div style={{ cursor: 'pointer', flex: 1 }} onClick={() => setSelectedCode(entry)}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <strong style={{ letterSpacing: '0.05em' }}>{entry.code}</strong>
