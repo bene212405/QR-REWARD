@@ -452,7 +452,7 @@ export default function App() {
                       type="tel"
                       className="input-field"
                       style={{ marginTop: '4px' }}
-                      placeholder="e.g. 0917 123 4567"
+                      placeholder="Enter Your Mobile Number"
                       value={phone}
                       onChange={(e) => {
                         setPhone(e.target.value);
@@ -469,7 +469,7 @@ export default function App() {
                         <input
                           className="input-field"
                           style={{ marginTop: '4px' }}
-                          placeholder="e.g. Alyssa Cruz"
+                          placeholder="Enter Your Name"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           required
@@ -481,7 +481,7 @@ export default function App() {
                         <input
                           className="input-field"
                           style={{ marginTop: '4px' }}
-                          placeholder="e.g. @alyssacruz"
+                          placeholder="Enter Your FB / IG Handle"
                           value={socialHandle}
                           onChange={(e) => setSocialHandle(e.target.value)}
                         />
@@ -492,7 +492,7 @@ export default function App() {
                         <input
                           className="input-field"
                           style={{ marginTop: '4px' }}
-                          placeholder="e.g. Anniversary - Dec 25"
+                          placeholder="Enter Special Occasion / Reminder Date"
                           value={occasionNote}
                           onChange={(e) => setOccasionNote(e.target.value)}
                         />
