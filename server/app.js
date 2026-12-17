@@ -1,15 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import QRCode from 'qrcode';
-import {
-  readDb,
-  writeDb,
-  normalizePhone,
-  generateCode,
-  createUniqueReferralCode,
-  getStorageMode,
-  getDetectedDbEnvNames,
-} from './store.js';
+import { readDb, writeDb, normalizePhone, generateCode, getStorageMode, getDetectedDbEnvNames } from './store.js';
 
 const app = express();
 app.use(cors());
@@ -18,104 +10,6 @@ app.use(express.json());
 function publicSettings(settings) {
   const { adminPin, ...safe } = settings;
   return safe;
-}
-
-function findReferrerByCode(db, rawReferralCode, excludePhone = '') {
-  const code = String(rawReferralCode || '').trim().toUpperCase();
-  if (!code) return null;
-  const referrer = db.customers.find((c) => c.referralCode === code);
-  if (!referrer) return null;
-  if (excludePhone && referrer.phone === excludePhone) return null;
-  return referrer;
-}
-
-function createCustomerRecord(db, { phone, name, socialHandle, occasionNote, rawReferralCode }) {
-  const referrer =
-    db.settings.referralEnabled !== false ? findReferrerByCode(db, rawReferralCode, phone) : null;
-  return {
-    phone,
-    name: String(name).trim(),
-    socialHandle: String(socialHandle || '').trim(),
-    occasionNote: String(occasionNote || '').trim(),
-    createdAt: new Date().toISOString(),
-    referralCode: createUniqueReferralCode(db),
-    referredByPhone: referrer ? referrer.phone : null,
-    referredByCode: referrer ? referrer.referralCode : null,
-    referredByName: referrer ? referrer.name : null,
-    referralRewarded: false,
-    referralRewardedAt: null,
-    referralCount: 0,
-    pendingReferralStamps: 0,
-    stamps: [],
-    rewardVoucher: null,
-    completedFlowers: 0,
-    redemptionHistory: [],
-  };
-}
-
-function attachReferralIfEligible(db, customer, rawReferralCode) {
-  if (db.settings.referralEnabled === false) return;
-  if (!customer || customer.referredByPhone || customer.referralRewarded) return;
-  if ((customer.stamps?.length || 0) > 0 || (customer.completedFlowers || 0) > 0) return;
-
-  const referrer = findReferrerByCode(db, rawReferralCode, customer.phone);
-  if (!referrer) return;
-
-  customer.referredByPhone = referrer.phone;
-  customer.referredByCode = referrer.referralCode;
-  customer.referredByName = referrer.name;
-}
-
-function pushStampOrQueue(customer, { idPrefix = 'st', source, code = null, note }) {
-  if (customer.stamps.length >= 6) {
-    customer.pendingReferralStamps = (customer.pendingReferralStamps || 0) + 1;
-    return false;
-  }
-  customer.stamps.push({
-    id: `${idPrefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    stampedAt: new Date().toISOString(),
-    source,
-    code,
-    note,
-  });
-  if (customer.stamps.length === 6 && !customer.rewardVoucher) {
-    customer.rewardVoucher = generateCode('BLOOM');
-  }
-  return true;
-}
-
-function processReferralBonus(db, friendCustomer, stampsBeforeFirstOrder) {
-  if (db.settings.referralEnabled === false) return null;
-  if (stampsBeforeFirstOrder > 0 || (friendCustomer.completedFlowers || 0) > 0) return null;
-  if (!friendCustomer.referredByPhone || friendCustomer.referralRewarded) return null;
-
-  const referrer = db.customers.find((c) => c.phone === friendCustomer.referredByPhone);
-  if (!referrer || referrer.phone === friendCustomer.phone) return null;
-
-  friendCustomer.referralRewarded = true;
-  friendCustomer.referralRewardedAt = new Date().toISOString();
-
-  pushStampOrQueue(friendCustomer, {
-    idPrefix: 'st-ref-f',
-    source: 'referral',
-    code: referrer.referralCode,
-    note: `Referral Bonus (Invited by ${referrer.name})`,
-  });
-
-  const referrerStamped = pushStampOrQueue(referrer, {
-    idPrefix: 'st-ref-r',
-    source: 'referral',
-    code: friendCustomer.referralCode,
-    note: `Referral Bonus (${friendCustomer.name} ordered!)`,
-  });
-
-  referrer.referralCount = (referrer.referralCount || 0) + 1;
-
-  return {
-    awarded: true,
-    referrerName: referrer.name,
-    referrerStamped,
-  };
 }
 
 function asyncRoute(fn) {
@@ -166,30 +60,10 @@ app.get(
   })
 );
 
-app.get(
-  '/api/referrals/:code',
-  asyncRoute(async (req, res) => {
-    const code = String(req.params.code || '').trim().toUpperCase();
-    const db = await readDb();
-    if (db.settings.referralEnabled === false) {
-      return res.status(404).json({ error: 'Referral program is currently paused.' });
-    }
-    const referrer = findReferrerByCode(db, code);
-    if (!referrer) {
-      return res.status(404).json({ error: 'Referral link not found.' });
-    }
-    res.json({
-      valid: true,
-      referralCode: referrer.referralCode,
-      referrerName: referrer.name,
-    });
-  })
-);
-
 app.post(
   '/api/customers/lookup',
   asyncRoute(async (req, res) => {
-    const { phone: rawPhone, name, socialHandle, occasionNote, referralCode } = req.body || {};
+    const { phone: rawPhone, name, socialHandle, occasionNote } = req.body || {};
     const phone = normalizePhone(rawPhone);
     if (!phone || phone.length < 7) {
       return res.status(400).json({ error: 'Please enter a valid mobile number.' });
@@ -202,28 +76,24 @@ app.post(
       if (!name || !String(name).trim()) {
         return res.json({ needsRegistration: true, phone });
       }
-      customer = createCustomerRecord(db, {
+      customer = {
         phone,
-        name,
-        socialHandle,
-        occasionNote,
-        rawReferralCode: referralCode,
-      });
+        name: String(name).trim(),
+        socialHandle: String(socialHandle || '').trim(),
+        occasionNote: String(occasionNote || '').trim(),
+        createdAt: new Date().toISOString(),
+        stamps: [],
+        rewardVoucher: null,
+        completedFlowers: 0,
+        redemptionHistory: [],
+      };
       db.customers.unshift(customer);
       await writeDb(db);
-    } else {
-      let dirty = false;
-      if (name || socialHandle || occasionNote) {
-        if (name && String(name).trim()) customer.name = String(name).trim();
-        if (socialHandle !== undefined) customer.socialHandle = String(socialHandle).trim();
-        if (occasionNote !== undefined) customer.occasionNote = String(occasionNote).trim();
-        dirty = true;
-      }
-      if (referralCode && !customer.referredByPhone) {
-        attachReferralIfEligible(db, customer, referralCode);
-        if (customer.referredByPhone) dirty = true;
-      }
-      if (dirty) await writeDb(db);
+    } else if (name || socialHandle || occasionNote) {
+      if (name && String(name).trim()) customer.name = String(name).trim();
+      if (socialHandle !== undefined) customer.socialHandle = String(socialHandle).trim();
+      if (occasionNote !== undefined) customer.occasionNote = String(occasionNote).trim();
+      await writeDb(db);
     }
 
     res.json({ customer, settings: publicSettings(db.settings) });
@@ -265,7 +135,7 @@ app.get(
 app.post(
   '/api/claim',
   asyncRoute(async (req, res) => {
-    const { code: rawCode, phone: rawPhone, name, socialHandle, occasionNote, referralCode } = req.body || {};
+    const { code: rawCode, phone: rawPhone, name, socialHandle, occasionNote } = req.body || {};
     const code = String(rawCode || '').trim().toUpperCase();
     const phone = normalizePhone(rawPhone);
 
@@ -290,16 +160,18 @@ app.post(
       if (!name || !String(name).trim()) {
         return res.json({ needsRegistration: true, phone, code });
       }
-      customer = createCustomerRecord(db, {
+      customer = {
         phone,
-        name,
-        socialHandle,
-        occasionNote,
-        rawReferralCode: referralCode,
-      });
+        name: String(name).trim(),
+        socialHandle: String(socialHandle || '').trim(),
+        occasionNote: String(occasionNote || '').trim(),
+        createdAt: new Date().toISOString(),
+        stamps: [],
+        rewardVoucher: null,
+        completedFlowers: 0,
+        redemptionHistory: [],
+      };
       db.customers.unshift(customer);
-    } else if (referralCode) {
-      attachReferralIfEligible(db, customer, referralCode);
     }
 
     if (customer.stamps.length >= 6) {
@@ -310,15 +182,17 @@ app.post(
       });
     }
 
-    const stampsBefore = customer.stamps.length;
-    pushStampOrQueue(customer, {
-      idPrefix: 'st',
+    customer.stamps.push({
+      id: `st-${Date.now()}`,
+      stampedAt: new Date().toISOString(),
       source: 'qr-claim',
       code: entry.code,
       note: entry.orderNote || 'Online Bouquet Order',
     });
 
-    const referralBonus = processReferralBonus(db, customer, stampsBefore);
+    if (customer.stamps.length === 6 && !customer.rewardVoucher) {
+      customer.rewardVoucher = generateCode('BLOOM');
+    }
 
     entry.status = 'claimed';
     entry.claimedByPhone = customer.phone;
@@ -328,7 +202,6 @@ app.post(
     res.json({
       customer,
       claimedStampNumber: customer.stamps.length,
-      referralBonus,
       settings: publicSettings(db.settings),
     });
   })
@@ -356,7 +229,6 @@ app.get(
       (sum, c) => sum + (c.redemptionHistory?.length || 0),
       0
     );
-    const totalReferrals = db.customers.reduce((sum, c) => sum + (c.referralCount || 0), 0);
 
     res.json({
       storageMode: getStorageMode(),
@@ -370,7 +242,6 @@ app.get(
         totalStampsGiven,
         completedBlooms,
         redeemedRewards,
-        totalReferrals,
       },
     });
   })
@@ -395,9 +266,6 @@ app.put(
       if (req.body[key] !== undefined && String(req.body[key]).trim() !== '') {
         db.settings[key] = String(req.body[key]).trim();
       }
-    }
-    if (req.body.referralEnabled !== undefined) {
-      db.settings.referralEnabled = Boolean(req.body.referralEnabled);
     }
     await writeDb(db);
     res.json({ settings: db.settings });
@@ -465,18 +333,20 @@ app.post(
       });
     }
 
-    const stampsBefore = customer.stamps.length;
-    pushStampOrQueue(customer, {
-      idPrefix: 'st',
+    customer.stamps.push({
+      id: `st-${Date.now()}`,
+      stampedAt: new Date().toISOString(),
       source: 'manual',
       code: null,
       note: String(note).trim() || 'Online Bouquet Order',
     });
 
-    const referralBonus = processReferralBonus(db, customer, stampsBefore);
+    if (customer.stamps.length === 6 && !customer.rewardVoucher) {
+      customer.rewardVoucher = generateCode('BLOOM');
+    }
 
     await writeDb(db);
-    res.json({ customer, referralBonus });
+    res.json({ customer });
   })
 );
 
@@ -524,21 +394,6 @@ app.post(
     customer.completedFlowers = (customer.completedFlowers || 0) + 1;
     customer.stamps = [];
     customer.rewardVoucher = null;
-
-    // Apply any pending referral bonus stamps earned while the previous card was full (6/6)
-    const pending = customer.pendingReferralStamps || 0;
-    if (pending > 0) {
-      const toApply = Math.min(pending, 6);
-      for (let i = 0; i < toApply; i++) {
-        pushStampOrQueue(customer, {
-          idPrefix: 'st-ref-carry',
-          source: 'referral',
-          code: null,
-          note: 'Carried-Over Referral Bonus Stamp',
-        });
-      }
-      customer.pendingReferralStamps = pending - toApply;
-    }
 
     await writeDb(db);
     res.json({ customer });

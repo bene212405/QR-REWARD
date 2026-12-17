@@ -38,18 +38,6 @@ export default function App() {
   const [claimError, setClaimError] = useState('');
   const [claimSuccessMsg, setClaimSuccessMsg] = useState('');
 
-  // Referral invite state from ?ref=CODE
-  const [referralCode, setReferralCode] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = (params.get('ref') || '').trim().toUpperCase();
-    if (fromUrl) {
-      localStorage.setItem('fuzzmade_ref', fromUrl);
-      return fromUrl;
-    }
-    return (localStorage.getItem('fuzzmade_ref') || '').trim().toUpperCase();
-  });
-  const [referralInfo, setReferralInfo] = useState(null);
-
   // Customer form & active card state
   const [phone, setPhone] = useState(() => localStorage.getItem('fuzzmade_phone') || '');
   const [name, setName] = useState('');
@@ -105,25 +93,6 @@ export default function App() {
     }
   }, [claimCode, isAdminRoute]);
 
-  // Verify ?ref=CODE metadata
-  useEffect(() => {
-    if (isAdminRoute || !referralCode) {
-      setReferralInfo(null);
-      return;
-    }
-    fetch(`/api/referrals/${encodeURIComponent(referralCode)}`)
-      .then(async (r) => {
-        if (!r.ok) {
-          localStorage.removeItem('fuzzmade_ref');
-          setReferralInfo(null);
-          return;
-        }
-        const data = await r.json();
-        setReferralInfo(data);
-      })
-      .catch(() => setReferralInfo(null));
-  }, [referralCode, isAdminRoute]);
-
   // Check ?claim=CODE metadata
   useEffect(() => {
     if (!claimCode) {
@@ -160,7 +129,6 @@ export default function App() {
           name: needsRegistration ? name : undefined,
           socialHandle: needsRegistration ? socialHandle : undefined,
           occasionNote: needsRegistration ? occasionNote : undefined,
-          referralCode: referralInfo?.referralCode || referralCode || undefined,
         }),
       });
       const data = await res.json();
@@ -184,22 +152,11 @@ export default function App() {
       setCustomer(data.customer);
       setSavedProfile(data.customer);
       setJustStampedIndex(data.claimedStampNumber - 1);
-      if (data.referralBonus?.awarded) {
-        localStorage.removeItem('fuzzmade_ref');
-        setReferralCode('');
-        setReferralInfo(null);
-        setClaimSuccessMsg(
-          data.claimedStampNumber === 6
-            ? `Bouquet complete + Referral Bonus! You & ${data.referralBonus.referrerName} both earned +1 stamp!`
-            : `Order stamped + Referral Bonus! You & ${data.referralBonus.referrerName} both earned +1 stamp (Now ${data.claimedStampNumber}/6)!`
-        );
-      } else {
-        setClaimSuccessMsg(
-          data.claimedStampNumber === 6
-            ? 'Center Flower #6 bloomed! Your full bouquet reward is ready!'
-            : `Flower #${data.claimedStampNumber} added to your bouquet card!`
-        );
-      }
+      setClaimSuccessMsg(
+        data.claimedStampNumber === 6
+          ? 'Center Flower #6 bloomed! Your full bouquet reward is ready!'
+          : `Flower #${data.claimedStampNumber} added to your bouquet card!`
+      );
       setClaimCode('');
       setClaimInfo(null);
       setNeedsRegistration(false);
@@ -230,7 +187,6 @@ export default function App() {
           name: needsRegistration ? name : undefined,
           socialHandle: needsRegistration ? socialHandle : undefined,
           occasionNote: needsRegistration ? occasionNote : undefined,
-          referralCode: referralInfo?.referralCode || referralCode || undefined,
         }),
       });
       const data = await res.json();
@@ -248,11 +204,6 @@ export default function App() {
       setCustomer(data.customer);
       setSavedProfile(data.customer);
       setNeedsRegistration(false);
-      if (data.customer?.referralRewarded) {
-        localStorage.removeItem('fuzzmade_ref');
-        setReferralCode('');
-        setReferralInfo(null);
-      }
     } catch {
       setFormError('Network error. Please try again.');
     } finally {
@@ -320,27 +271,6 @@ export default function App() {
         <AdminPanel onSettingsUpdated={loadSettings} />
       ) : (
         <main style={{ display: 'grid', gap: '16px' }}>
-          {/* Referral Invite Banner when arriving via ?ref=CODE */}
-          {referralInfo?.valid && (!customer || claimCode) && (
-            <div
-              className="brand-card bloom-pop"
-              style={{
-                padding: '14px 18px',
-                background: 'linear-gradient(135deg, #FBF5E8 0%, #F2E5CF 100%)',
-                borderColor: 'var(--taupe)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.92rem' }}>
-                <Gift size={17} color="var(--sage)" />
-                <span>Invited by {referralInfo.referrerName}!</span>
-              </div>
-              <p style={{ margin: '5px 0 0', fontSize: '0.82rem', color: 'var(--cocoa)', lineHeight: 1.45 }}>
-                Register your loyalty card below. On your <strong>1st bouquet order stamp</strong>, you &amp;{' '}
-                <strong>{referralInfo.referrerName}</strong> will both receive <strong>+1 bonus stamp</strong>!
-              </p>
-            </div>
-          )}
-
           {/* Claim Banner when arriving via Order QR */}
           {claimCode && (
             <div
