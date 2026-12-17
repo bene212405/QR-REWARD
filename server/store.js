@@ -296,12 +296,12 @@ export async function readDb() {
     );
     if (!res.ok) {
       const msg = await res.text();
-      if (msg.includes('PGRST205') || msg.includes('fuzzmade_state')) {
+      if (msg.includes('PGRST205') || msg.includes('42P01') || msg.includes('Could not find the table')) {
         throw new Error(
-          'Table "fuzzmade_state" not found in Supabase. Please run supabase-setup.sql in Supabase SQL Editor.'
+          `Table "fuzzmade_state" not found at ${sb.url}. Run supabase-setup.sql in that project's SQL Editor (Details: ${msg})`
         );
       }
-      throw new Error(`Supabase REST error (${res.status}): ${msg}`);
+      throw new Error(`Supabase REST error (${res.status}) at ${sb.url}: ${msg}`);
     }
     const rows = await res.json();
     if (!rows.length) {
