@@ -11,25 +11,25 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-// 5 outer sculpted flowers in a balanced bouquet dome + 6th hero centerpiece flower
-const BOUQUET_FLOWERS = [
-  { id: 0, x: 96, y: 162, r: 27, rot: -20, variant: 'blush', stemPath: 'M96 162 Q122 212 175 256' },
-  { id: 1, x: 126, y: 98, r: 27, rot: -10, variant: 'ivory', stemPath: 'M126 98 Q144 178 177 256' },
+// 5 spiral roses arranged around + 6th giant golden sunflower centerpiece
+const BOUQUET_ROSES = [
+  { id: 0, x: 95, y: 164, r: 26, rot: -16, variant: 'blush', stemPath: 'M95 164 Q122 214 175 256' },
+  { id: 1, x: 124, y: 98, r: 26, rot: -8, variant: 'cream', stemPath: 'M124 98 Q144 178 177 256' },
   {
     id: 2,
     x: 180,
-    y: 72,
-    r: 28,
+    y: 71,
+    r: 27,
     rot: 0,
     variant: 'sage',
-    stemPath: 'M180 72 Q179 162 180 256',
+    stemPath: 'M180 71 Q179 162 180 256',
     isMilestone3: true,
   },
-  { id: 3, x: 234, y: 98, r: 27, rot: 10, variant: 'ivory', stemPath: 'M234 98 Q216 178 183 256' },
-  { id: 4, x: 264, y: 162, r: 27, rot: 20, variant: 'blush', stemPath: 'M264 162 Q238 212 185 256' },
+  { id: 3, x: 236, y: 98, r: 26, rot: 8, variant: 'cream', stemPath: 'M236 98 Q216 178 183 256' },
+  { id: 4, x: 265, y: 164, r: 26, rot: 16, variant: 'blush', stemPath: 'M265 164 Q238 214 185 256' },
 ];
 
-const HERO_FLOWER = { id: 5, x: 180, y: 150, r: 35, stemPath: 'M180 150 L180 256' };
+const CENTER_SUNFLOWER = { id: 5, x: 180, y: 150, r: 41, stemPath: 'M180 150 L180 256' };
 
 function formatDate(iso) {
   if (!iso) return '';
@@ -44,28 +44,44 @@ function formatDate(iso) {
   }
 }
 
-function MiniBloom({ flower, stamped, isNext, isSelected, isJustStamped, onSelect }) {
+function SpiralRose({ flower, stamped, isNext, isSelected, isJustStamped, onSelect }) {
   const { id, x, y, r, rot = 0, variant, isMilestone3 } = flower;
-  const fillGrad =
+
+  const outerGrad =
     variant === 'sage'
-      ? 'url(#flowerMilestone)'
+      ? 'url(#roseSageOuter)'
       : variant === 'blush'
-        ? 'url(#flowerBlush)'
-        : 'url(#flowerStamped)';
+        ? 'url(#roseBlushOuter)'
+        : 'url(#roseCreamOuter)';
+
+  const innerGrad =
+    variant === 'sage'
+      ? 'url(#roseSageInner)'
+      : variant === 'blush'
+        ? 'url(#roseBlushInner)'
+        : 'url(#roseCreamInner)';
 
   const strokeColor = isSelected
     ? '#3F3028'
     : stamped
       ? isMilestone3
         ? '#556949'
-        : '#9A7D62'
+        : variant === 'blush'
+          ? '#AD6A5D'
+          : '#A28162'
       : isNext
         ? '#876D54'
         : '#CBB8A1';
 
-  const petalLen = r * 1.12;
-  const petalWid = r * 0.48;
-  const petalPath = `M0 0 C${-petalWid} ${-petalLen * 0.28}, ${-petalWid * 0.92} ${-petalLen * 0.8}, 0 ${-petalLen} C${petalWid * 0.92} ${-petalLen * 0.8}, ${petalWid} ${-petalLen * 0.28}, 0 0 Z`;
+  const coreFill = stamped
+    ? isMilestone3
+      ? '#617454'
+      : variant === 'blush'
+        ? '#C57064'
+        : '#C99B6B'
+    : isMilestone3
+      ? '#EEF3E9'
+      : '#F4EDE1';
 
   return (
     <g
@@ -74,57 +90,75 @@ function MiniBloom({ flower, stamped, isNext, isSelected, isJustStamped, onSelec
       style={{ cursor: stamped ? 'pointer' : 'default' }}
       className={`${isNext ? 'petal-next-pulse' : ''} ${isJustStamped ? 'bloom-pop' : ''}`}
     >
-      {/* Subtle sepal tips between petals when stamped */}
+      {/* Green calyx sepals peeking behind rose */}
       {stamped &&
-        [36, 108, 180, 252, 324].map((deg) => (
+        [18, 90, 162, 234, 306].map((deg) => (
           <path
             key={deg}
-            d={`M0 0 L-3 ${-r * 0.54} L0 ${-r * 0.68} L3 ${-r * 0.54} Z`}
-            fill="#7D926D"
-            opacity="0.7"
+            d={`M0 0 L-3.5 ${-r * 0.78} L0 ${-r * 1.06} L3.5 ${-r * 0.78} Z`}
+            fill="#6E845F"
+            stroke="#4A5C3F"
+            strokeWidth="0.7"
+            opacity="0.88"
             transform={`rotate(${deg + rot})`}
           />
         ))}
 
-      {/* 5 Sculpted Lily-style Petals */}
+      {/* Outer Ring: 5 Rounded Cupped Rose Petals */}
       {[0, 72, 144, 216, 288].map((deg) => (
         <g key={deg} transform={`rotate(${deg + rot})`}>
           <path
-            d={petalPath}
-            fill={stamped ? fillGrad : '#FCF9F3'}
+            d={`M0 ${-r * 0.15} C${-r * 0.62} ${-r * 0.25}, ${-r * 0.68} ${-r * 0.94}, 0 ${-r * 0.98} C${r * 0.68} ${-r * 0.94}, ${r * 0.62} ${-r * 0.25}, 0 ${-r * 0.15} Z`}
+            fill={stamped ? outerGrad : '#FCF9F3'}
             stroke={strokeColor}
-            strokeWidth={isSelected ? '2.1' : stamped ? '1.55' : isNext ? '1.55' : '1.2'}
+            strokeWidth={isSelected ? '2' : stamped ? '1.35' : isNext ? '1.45' : '1.15'}
             strokeDasharray={stamped ? 'none' : isNext ? '4 3' : '2.5 3'}
             filter={stamped ? 'url(#softDrop)' : undefined}
           />
-          {stamped && (
-            <path
-              d={`M0 ${-r * 0.2} Q1.2 ${-petalLen * 0.54} 0 ${-petalLen * 0.82}`}
-              stroke={isMilestone3 ? '#617454' : '#C99B74'}
-              strokeWidth="1"
-              strokeDasharray="2 2"
-              fill="none"
-              opacity="0.65"
-            />
-          )}
         </g>
       ))}
 
-      {/* Flower Center Core */}
+      {/* Middle Ring: 4 Overlapping Inner Rose Petals */}
+      {[25, 115, 205, 295].map((deg) => (
+        <g key={deg} transform={`rotate(${deg + rot})`}>
+          <path
+            d={`M0 ${-r * 0.08} C${-r * 0.44} ${-r * 0.18}, ${-r * 0.46} ${-r * 0.68}, 0 ${-r * 0.72} C${r * 0.46} ${-r * 0.68}, ${r * 0.44} ${-r * 0.18}, 0 ${-r * 0.08} Z`}
+            fill={stamped ? innerGrad : '#FAF6EE'}
+            stroke={strokeColor}
+            strokeWidth={stamped ? '1.15' : '1'}
+            strokeDasharray={stamped ? 'none' : '2 2.5'}
+          />
+        </g>
+      ))}
+
+      {/* Inner Rose Swirl Disc */}
       <circle
         cx="0"
         cy="0"
         r={r * 0.42}
-        fill={stamped ? (isMilestone3 ? '#617454' : '#E3A746') : isMilestone3 ? '#EEF3E9' : '#F4EDE1'}
-        stroke={stamped ? (isMilestone3 ? '#46573C' : '#9E681E') : isMilestone3 ? '#8DA07D' : '#D4C1A8'}
-        strokeWidth="1.4"
+        fill={coreFill}
+        stroke={stamped ? (isMilestone3 ? '#44553A' : '#8D5248') : isMilestone3 ? '#8DA07D' : '#D4C1A8'}
+        strokeWidth="1.3"
       />
+
+      {/* Delicate Rose Spiral Accent when stamped */}
+      {stamped && (
+        <circle
+          cx="0"
+          cy="0"
+          r={r * 0.31}
+          fill="none"
+          stroke="rgba(255,255,255,0.45)"
+          strokeWidth="1"
+          strokeDasharray="7 3"
+        />
+      )}
 
       {stamped ? (
         <path
-          d="M-4.3 0.4 L-1.1 3.6 L4.7 -3.1"
+          d="M-4.1 0.4 L-1.1 3.5 L4.6 -3.1"
           fill="none"
-          stroke={isMilestone3 ? '#FCF9F3' : '#3F3028'}
+          stroke="#FCF9F3"
           strokeWidth="2.1"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -143,7 +177,7 @@ function MiniBloom({ flower, stamped, isNext, isSelected, isJustStamped, onSelec
       )}
 
       {isMilestone3 && !stamped && (
-        <g transform={`translate(0, ${-r - 11})`}>
+        <g transform={`translate(0, ${-r - 10})`}>
           <rect x="-18" y="-8" width="36" height="13.5" rx="6.75" fill="#E6EDE0" stroke="#8DA07D" strokeWidth="1" />
           <text x="0" y="1" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#46573C" letterSpacing="0.06em">
             PERK
@@ -303,17 +337,17 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
           }}
         >
           {isFullBloom
-            ? 'All 6 handcrafted flowers bloomed in your bouquet — reward unlocked!'
+            ? '5 roses & your center sunflower bloomed — bouquet reward unlocked!'
             : count === 5
-              ? '1 more order to bloom the 6th center flower & complete your bouquet!'
-              : 'Collect 5 flowers around, then bloom the 6th center flower.'}
+              ? '1 more order to bloom the 6th center sunflower & unlock your reward!'
+              : 'Collect 5 roses around, then bloom the 6th center sunflower.'}
         </div>
 
         <svg
           viewBox="0 0 360 370"
           style={{ width: '100%', maxWidth: '352px', display: 'block', margin: '0 auto' }}
           role="img"
-          aria-label={`Bouquet loyalty card showing ${count} of 6 flowers`}
+          aria-label={`Mixed rose and sunflower bouquet loyalty card showing ${count} of 6 flowers`}
         >
           <defs>
             <linearGradient id="kraftBack" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -330,35 +364,52 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
               <stop offset="65%" stopColor="#CFAF8B" />
               <stop offset="100%" stopColor="#B38F6A" />
             </linearGradient>
-            <linearGradient id="flowerStamped" x1="0%" y1="0%" x2="0%" y2="100%">
+
+            {/* Rose Gradients */}
+            <linearGradient id="roseBlushOuter" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFF6F3" />
+              <stop offset="55%" stopColor="#F4C7BC" />
+              <stop offset="100%" stopColor="#D99082" />
+            </linearGradient>
+            <linearGradient id="roseBlushInner" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFEAE3" />
+              <stop offset="100%" stopColor="#CF7E70" />
+            </linearGradient>
+            <linearGradient id="roseCreamOuter" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="55%" stopColor="#FAF0E4" />
-              <stop offset="100%" stopColor="#E6CBAE" />
+              <stop offset="55%" stopColor="#FAF0E3" />
+              <stop offset="100%" stopColor="#E4C6A6" />
             </linearGradient>
-            <linearGradient id="flowerBlush" x1="0%" y1="0%" x2="0%" y2="100%">
+            <linearGradient id="roseCreamInner" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFDF9" />
+              <stop offset="100%" stopColor="#D8B38F" />
+            </linearGradient>
+            <linearGradient id="roseSageOuter" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="55%" stopColor="#F9E8DF" />
-              <stop offset="100%" stopColor="#E6BFA9" />
+              <stop offset="55%" stopColor="#E9F2E1" />
+              <stop offset="100%" stopColor="#BACFA9" />
             </linearGradient>
-            <linearGradient id="flowerMilestone" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="58%" stopColor="#ECF4E5" />
-              <stop offset="100%" stopColor="#C4D6B5" />
+            <linearGradient id="roseSageInner" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#F3F8EE" />
+              <stop offset="100%" stopColor="#9AB685" />
             </linearGradient>
-            <linearGradient id="heroPetalOuter" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FFFDF8" />
-              <stop offset="60%" stopColor="#FBF0D3" />
-              <stop offset="100%" stopColor="#E8C276" />
+
+            {/* Center Sunflower Gradients */}
+            <linearGradient id="sunflowerOuter" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFE873" />
+              <stop offset="55%" stopColor="#F5BA32" />
+              <stop offset="100%" stopColor="#D68615" />
             </linearGradient>
-            <linearGradient id="heroPetalInner" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#F5DDA4" />
+            <linearGradient id="sunflowerInner" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFF199" />
+              <stop offset="100%" stopColor="#EA9F1E" />
             </linearGradient>
-            <radialGradient id="centerGold" cx="40%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#FFF4C8" />
-              <stop offset="55%" stopColor="#E6B04F" />
-              <stop offset="100%" stopColor="#B8771E" />
+            <radialGradient id="sunflowerSeedCore" cx="42%" cy="38%" r="65%">
+              <stop offset="0%" stopColor="#6D4B3A" />
+              <stop offset="65%" stopColor="#462E22" />
+              <stop offset="100%" stopColor="#2C1B13" />
             </radialGradient>
+
             <filter id="softDrop" x="-18%" y="-18%" width="136%" height="136%">
               <feDropShadow dx="0" dy="2.8" stdDeviation="2.8" floodColor="#3F3028" floodOpacity="0.15" />
             </filter>
@@ -445,7 +496,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
           </g>
 
           {/* 6 Fuzzy-Wire Stems */}
-          {BOUQUET_FLOWERS.map((f, idx) => (
+          {BOUQUET_ROSES.map((f, idx) => (
             <path
               key={f.id}
               d={f.stemPath}
@@ -456,16 +507,16 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
             />
           ))}
           <path
-            d={HERO_FLOWER.stemPath}
+            d={CENTER_SUNFLOWER.stemPath}
             stroke={isFullBloom ? '#516544' : '#C9C0B1'}
-            strokeWidth="4.8"
+            strokeWidth="5"
             strokeLinecap="round"
             fill="none"
           />
 
-          {/* Flowers 1 to 5 (Bouquet Dome) */}
-          {BOUQUET_FLOWERS.map((flower, idx) => (
-            <MiniBloom
+          {/* Roses 1 to 5 (Bouquet Dome) */}
+          {BOUQUET_ROSES.map((flower, idx) => (
+            <SpiralRose
               key={flower.id}
               flower={flower}
               stamped={idx < count}
@@ -476,9 +527,9 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
             />
           ))}
 
-          {/* Flower #6: Double-Layered Hero Center Flower (Grand Reward) */}
+          {/* Flower #6: Giant Centerpiece Sunflower (Grand Reward) */}
           <g
-            transform={`translate(${HERO_FLOWER.x}, ${HERO_FLOWER.y})`}
+            transform={`translate(${CENTER_SUNFLOWER.x}, ${CENTER_SUNFLOWER.y})`}
             onClick={() => isFullBloom && setSelectedSlot(5)}
             style={{ cursor: isFullBloom ? 'pointer' : 'default' }}
             className={`${count === 5 ? 'petal-next-pulse' : ''} ${justStampedIndex === 5 ? 'bloom-pop' : ''}`}
@@ -487,73 +538,75 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
             <circle
               cx="0"
               cy="0"
-              r="42"
-              fill={isFullBloom ? 'rgba(253, 243, 220, 0.78)' : 'none'}
+              r="47"
+              fill={isFullBloom ? 'rgba(255, 241, 184, 0.55)' : 'none'}
               stroke={isFullBloom ? '#D79734' : 'none'}
               strokeWidth="1.2"
               strokeDasharray="3 3"
             />
 
-            {/* Outer 6 Sculpted Hero Petals */}
-            {[0, 60, 120, 180, 240, 300].map((deg) => (
+            {/* Outer 16 Sunflower Ray Petals */}
+            {Array.from({ length: 16 }, (_, i) => i * 22.5).map((deg) => (
               <g key={deg} transform={`rotate(${deg})`}>
                 <path
-                  d="M0 0 C-15 -11, -14 -32, 0 -39 C14 -32, 15 -11, 0 0 Z"
-                  fill={isFullBloom ? 'url(#heroPetalOuter)' : '#FCF9F3'}
+                  d="M0 -14 C-5.8 -24, -4.8 -39, 0 -44 C4.8 -39, 5.8 -24, 0 -14 Z"
+                  fill={isFullBloom ? 'url(#sunflowerOuter)' : '#FCF9F3'}
                   stroke={
                     selectedSlot === 5
                       ? '#3F3028'
                       : isFullBloom
-                        ? '#C58628'
+                        ? '#BD7612'
                         : count === 5
                           ? '#D79734'
                           : '#CBB8A1'
                   }
-                  strokeWidth={isFullBloom ? '1.75' : count === 5 ? '1.7' : '1.3'}
-                  strokeDasharray={isFullBloom ? 'none' : count === 5 ? '4 3' : '2.5 3'}
+                  strokeWidth={isFullBloom ? '1.25' : count === 5 ? '1.35' : '1.05'}
+                  strokeDasharray={isFullBloom ? 'none' : count === 5 ? '3.5 2.5' : '2 2.5'}
                   filter={isFullBloom ? 'url(#softDrop)' : undefined}
                 />
               </g>
             ))}
 
-            {/* Inner Staggered 6 Petals (gives lush 3D floral depth) */}
-            {[30, 90, 150, 210, 270, 330].map((deg) => (
+            {/* Inner 16 Sunflower Ray Petals (staggered) */}
+            {Array.from({ length: 16 }, (_, i) => i * 22.5 + 11.25).map((deg) => (
               <g key={deg} transform={`rotate(${deg})`}>
                 <path
-                  d="M0 0 C-10 -8, -10 -24, 0 -29 C10 -24, 10 -8, 0 0 Z"
-                  fill={isFullBloom ? 'url(#heroPetalInner)' : '#FAF6EE'}
-                  stroke={isFullBloom ? '#D49A3B' : '#D4C1A8'}
-                  strokeWidth="1.2"
+                  d="M0 -12 C-4.8 -20, -4 -33, 0 -37.5 C4 -33, 4.8 -20, 0 -12 Z"
+                  fill={isFullBloom ? 'url(#sunflowerInner)' : '#FAF5EB'}
+                  stroke={isFullBloom ? '#CA8318' : '#D4C1A8'}
+                  strokeWidth="1"
                   strokeDasharray={isFullBloom ? 'none' : '2 2.5'}
                 />
               </g>
             ))}
 
-            {/* Center Gold Core */}
+            {/* Sunflower Seed Core */}
             <circle
               cx="0"
               cy="0"
-              r="18"
-              fill={isFullBloom ? 'url(#centerGold)' : '#F5EFE3'}
-              stroke={isFullBloom ? '#9E6418' : count === 5 ? '#D79734' : '#D4C1A8'}
-              strokeWidth="1.7"
+              r="20.5"
+              fill={isFullBloom ? 'url(#sunflowerSeedCore)' : '#F5EFE3'}
+              stroke={isFullBloom ? '#2B1A12' : count === 5 ? '#D79734' : '#D4C1A8'}
+              strokeWidth="1.8"
             />
 
             {isFullBloom ? (
               <>
-                {[0, 60, 120, 180, 240, 300].map((a) => (
+                {/* Golden seed ring dots */}
+                {Array.from({ length: 12 }, (_, i) => i * 30).map((a) => (
                   <circle
                     key={a}
-                    cx={Math.cos((a * Math.PI) / 180) * 14}
-                    cy={Math.sin((a * Math.PI) / 180) * 14}
-                    r="1.4"
-                    fill="#FFF7DC"
+                    cx={Math.cos((a * Math.PI) / 180) * 16.5}
+                    cy={Math.sin((a * Math.PI) / 180) * 16.5}
+                    r="1.35"
+                    fill="#F7CA52"
+                    opacity="0.92"
                   />
                 ))}
-                <text x="0" y="-1" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#3F3028">
+                <text x="0" y="-1" textAnchor="middle" fontSize="11" fontWeight="800" fill="#FFE78C">
                   6 / 6
                 </text>
-                <text x="0" y="8.5" textAnchor="middle" fontSize="5.8" fontWeight="800" fill="#3F3028" letterSpacing="0.06em">
+                <text x="0" y="9" textAnchor="middle" fontSize="5.8" fontWeight="800" fill="#FFE78C" letterSpacing="0.06em">
                   REWARD
                 </text>
               </>
@@ -563,7 +616,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
                   x="0"
                   y="1"
                   textAnchor="middle"
-                  fontSize="12.5"
+                  fontSize="13"
                   fontWeight="800"
                   fill={count === 5 ? '#B2721D' : '#8A7058'}
                 >
@@ -571,14 +624,14 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
                 </text>
                 <text
                   x="0"
-                  y="10"
+                  y="10.5"
                   textAnchor="middle"
-                  fontSize="5.5"
+                  fontSize="5.4"
                   fontWeight="800"
                   fill={count === 5 ? '#B2721D' : '#8A7058'}
                   letterSpacing="0.05em"
                 >
-                  {count === 5 ? 'NEXT!' : 'REWARD'}
+                  {count === 5 ? 'NEXT!' : 'SUNFLOWER'}
                 </text>
               </>
             )}
@@ -676,7 +729,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
             >
               <span>
                 <strong style={{ color: 'var(--espresso)' }}>
-                  {activeDetails.index === 5 ? 'Center Flower #6' : `Flower #${activeDetails.index + 1}`}
+                  {activeDetails.index === 5 ? 'Center Sunflower #6' : `Rose #${activeDetails.index + 1}`}
                 </strong>{' '}
                 — {activeDetails.note || 'Bouquet Order'}
               </span>
@@ -727,7 +780,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
                     }}
                   >
                     <span>
-                      <strong>{idx === 5 ? 'Center Flower #6' : `Flower #${idx + 1}`}</strong> •{' '}
+                      <strong>{idx === 5 ? 'Center Sunflower #6' : `Rose #${idx + 1}`}</strong> •{' '}
                       {st.note || 'Bouquet Order'}
                     </span>
                     <span style={{ color: 'var(--cocoa)' }}>{formatDate(st.stampedAt)}</span>
