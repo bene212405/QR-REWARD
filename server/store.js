@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import Redis from 'ioredis';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -8,6 +9,8 @@ const LOCAL_DATA_DIR = path.join(__dirname, '..', 'data');
 const LOCAL_DB_PATH = path.join(LOCAL_DATA_DIR, 'db.json');
 const TMP_DB_PATH = '/tmp/fuzzmade-db.json';
 const REDIS_KEY = 'fuzzmade:loyalty:db';
+
+let redisClient = null;
 
 const DEFAULT_DB = {
   settings: {
@@ -68,17 +71,56 @@ const DEFAULT_DB = {
   ],
 };
 
-function getRedisConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (url && token) {
-    return { url: url.replace(/\/$/, ''), token };
+function getRestRedisConfig() {
+  const exactUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const exactToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (exactUrl && exactToken) {
+    return { url: exactUrl.replace(/\/$/, ''), token: exactToken };
+  }
+
+  // Support custom Vercel Storage prefixes e.g. FUZZMADE_KV_REST_API_URL / FUZZMADE_UPSTASH_REDIS_REST_URL
+  for (const key of Object.keys(process.env)) {
+    if (key.endsWith('_REST_API_URL') || key.endsWith('_REDIS_REST_URL')) {
+      const tokenKey = key.replace(/_URL$/, '_TOKEN');
+      const url = process.env[key];
+      const token = process.env[tokenKey];
+      if (url && token) {
+        return { url: url.replace(/\/$/, ''), token };
+      }
+    }
+  }
+
+  return null;
+}
+
+function getTcpRedisUrl() {
+  if (process.env.REDIS_URL) return process.env.REDIS_URL;
+  if (process.env.KV_URL) return process.env.KV_URL;
+  for (const key of Object.keys(process.env)) {
+    if ((key.endsWith('_REDIS_URL') || key.endsWith('_KV_URL')) && process.env[key]) {
+      const val = process.env[key];
+      if (val.startsWith('redis://') || val.startsWith('rediss://')) {
+        return val;
+      }
+    }
   }
   return null;
 }
 
+function getTcpRedisClient() {
+  const url = getTcpRedisUrl();
+  if (!url) return null;
+  if (!redisClient) {
+    redisClient = new Redis(url, {
+      maxRetriesPerRequest: 2,
+      connectTimeout: 5000,
+    });
+  }
+  return redisClient;
+}
+
 export function getStorageMode() {
-  if (getRedisConfig()) return 'redis';
+  if (getRestRedisConfig() || getTcpRedisUrl()) return 'redis';
   if (process.env.VERCEL) return 'ephemeral-tmp';
   return 'local-file';
 }
@@ -100,8 +142,8 @@ function ensureFileDb() {
   return dbPath;
 }
 
-async function redisCommand(commandArgs) {
-  const cfg = getRedisConfig();
+async function redisRestCommand(commandArgs) {
+  const cfg = getRestRedisConfig();
   const res = await fetch(cfg.url, {
     method: 'POST',
     headers: {
@@ -117,13 +159,23 @@ async function redisCommand(commandArgs) {
 }
 
 export async function readDb() {
-  if (getRedisConfig()) {
-    const data = await redisCommand(['GET', REDIS_KEY]);
+  if (getRestRedisConfig()) {
+    const data = await redisRestCommand(['GET', REDIS_KEY]);
     if (!data?.result) {
       await writeDb(structuredClone(DEFAULT_DB));
       return structuredClone(DEFAULT_DB);
     }
     return JSON.parse(data.result);
+  }
+
+  const tcp = getTcpRedisClient();
+  if (tcp) {
+    const raw = await tcp.get(REDIS_KEY);
+    if (!raw) {
+      await writeDb(structuredClone(DEFAULT_DB));
+      return structuredClone(DEFAULT_DB);
+    }
+    return JSON.parse(raw);
   }
 
   const dbPath = ensureFileDb();
@@ -132,8 +184,14 @@ export async function readDb() {
 }
 
 export async function writeDb(db) {
-  if (getRedisConfig()) {
-    await redisCommand(['SET', REDIS_KEY, JSON.stringify(db)]);
+  if (getRestRedisConfig()) {
+    await redisRestCommand(['SET', REDIS_KEY, JSON.stringify(db)]);
+    return;
+  }
+
+  const tcp = getTcpRedisClient();
+  if (tcp) {
+    await tcp.set(REDIS_KEY, JSON.stringify(db));
     return;
   }
 

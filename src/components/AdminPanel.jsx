@@ -313,9 +313,9 @@ export function AdminPanel({ onSettingsUpdated }) {
             color: '#7E2E26',
           }}
         >
-          <strong>Temporary Storage Mode:</strong> Connect <strong>Upstash Redis</strong> in Vercel Project &rarr;{' '}
-          <em>Storage</em> (sets <code>KV_REST_API_URL</code> &amp; <code>KV_REST_API_TOKEN</code>) so customer stamps
-          and QR claim codes are saved permanently!
+          <strong>Temporary Storage Mode:</strong> No cloud database connected yet, so QR codes &amp; stamps cannot sync
+          across requests. Connect <strong>Upstash Redis</strong> or <strong>Redis</strong> in Vercel Project &rarr;{' '}
+          <em>Storage</em>, then <strong>Redeploy</strong>.
         </div>
       ) : (
         <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end' }}>
