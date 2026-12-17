@@ -2,7 +2,7 @@
   "name": "fuzzmade-loyalty",
   "version": "1.0.0",
   "private": true,
-  "description": "Digital QR Flower-Petal Loyalty Card for FuzzMade by J&Y",
+  "description": "Digital QR Flower-Petal Loyalty Card for FuzzMade by JY",
   "type": "module",
   "scripts": {
     "dev": "concurrently \"node server/index.js\" \"vite\"",

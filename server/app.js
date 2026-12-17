@@ -177,7 +177,7 @@ app.post(
     if (customer.stamps.length >= 6) {
       return res.status(409).json({
         error:
-          'Your bouquet is already complete (6/6)! Please redeem your reward voucher with FuzzMade by J&Y before claiming a new flower.',
+          'Your bouquet is already complete (6/6)! Please redeem your reward voucher with FuzzMade by JY before claiming a new flower.',
         customer,
       });
     }

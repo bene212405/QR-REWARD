@@ -18,5 +18,5 @@ if (fs.existsSync(distDir)) {
 }
 
 app.listen(PORT, () => {
-  console.log(`FuzzMade by J&Y Loyalty server running on http://localhost:${PORT}`);
+  console.log(`FuzzMade by JY Loyalty server running on http://localhost:${PORT}`);
 });

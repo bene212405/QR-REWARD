@@ -1,7 +1,7 @@
 import React from 'react';
 
 export function ShopLogo({
-  shopName = 'FuzzMade by J&Y',
+  shopName = 'FuzzMade by JY',
   tagline = 'MADE BY HANDS, INSPIRED BY HEARTS.',
   subTagline = 'Handcrafted Happiness in Every Twist',
   compact = false,

@@ -20,7 +20,7 @@ let pgTableReady = false;
 
 const DEFAULT_DB = {
   settings: {
-    shopName: 'FuzzMade by J&Y',
+    shopName: 'FuzzMade by JY',
     tagline: 'MADE BY HANDS, INSPIRED BY HEARTS.',
     subTagline: 'Handcrafted Happiness in Every Twist',
     milestone3Reward: 'Free 1 Mini Bouquet',
