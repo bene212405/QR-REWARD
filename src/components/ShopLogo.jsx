@@ -6,49 +6,51 @@ export function ShopLogo({
   subTagline = 'Handcrafted Happiness in Every Twist',
   compact = false,
 }) {
+  const logoSize = compact ? 52 : 76;
+
   return (
     <div style={{ textAlign: 'center' }}>
       <div
         style={{
           display: 'inline-flex',
+          flexDirection: compact ? 'row' : 'column',
           alignItems: 'center',
-          gap: compact ? '9px' : '12px',
-          marginBottom: compact ? '2px' : '5px',
+          gap: compact ? '10px' : '8px',
+          marginBottom: compact ? '2px' : '4px',
         }}
       >
-        <svg
-          width={compact ? 32 : 44}
-          height={compact ? 32 : 44}
-          viewBox="0 0 64 64"
-          fill="none"
-          aria-hidden="true"
+        <div
+          style={{
+            width: `${logoSize}px`,
+            height: `${logoSize}px`,
+            borderRadius: '50%',
+            overflow: 'hidden',
+            backgroundColor: '#EDE4D3',
+            border: '2px solid var(--kraft-border)',
+            boxShadow: '0 8px 20px -10px rgba(63, 48, 40, 0.35), inset 0 0 0 2px rgba(255,255,255,0.45)',
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <circle cx="32" cy="32" r="30" fill="#EFE7D6" stroke="#C8B39B" strokeWidth="1.6" />
-          <circle cx="32" cy="32" r="26.5" fill="none" stroke="#DFD2BE" strokeWidth="1" strokeDasharray="2 3" />
-          <path d="M32 49V27" stroke="#617454" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M32 43C25.5 42 21.5 37 21.5 31.5C27 31.5 31 36 32 43Z" fill="#617454" opacity="0.88" />
-          <path d="M32 39.5C38.5 38.5 42.5 33.5 42.5 28C37 28 33 32.5 32 39.5Z" fill="#7B8E6C" opacity="0.88" />
-          {[0, 72, 144, 216, 288].map((deg) => (
-            <ellipse
-              key={deg}
-              cx="32"
-              cy="17"
-              rx="5.5"
-              ry="9.6"
-              fill="#FFFFFF"
-              stroke="#C5AE96"
-              strokeWidth="1.2"
-              transform={`rotate(${deg} 32 27)`}
-            />
-          ))}
-          <circle cx="32" cy="27" r="5.7" fill="#E3AA49" stroke="#8B735B" strokeWidth="1.2" />
-        </svg>
+          <img
+            src="/logo.jpg"
+            alt={`${shopName} logo`}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+        </div>
 
-        <div style={{ textAlign: 'left' }}>
+        <div style={{ textAlign: compact ? 'left' : 'center' }}>
           <div
             className="font-serif-brand"
             style={{
-              fontSize: compact ? '1.42rem' : '2rem',
+              fontSize: compact ? '1.42rem' : '2.05rem',
               fontWeight: 700,
               lineHeight: 1.02,
               color: 'var(--espresso)',
@@ -60,7 +62,7 @@ export function ShopLogo({
           {!compact && (
             <div
               style={{
-                fontSize: '0.74rem',
+                fontSize: '0.75rem',
                 color: 'var(--sage)',
                 fontWeight: 600,
                 letterSpacing: '0.03em',
