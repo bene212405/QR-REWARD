@@ -187,7 +187,7 @@ app.post(
       stampedAt: new Date().toISOString(),
       source: 'qr-claim',
       code: entry.code,
-      note: entry.orderNote || 'Online Bouquet Order',
+     
     });
 
     if (customer.stamps.length === 6 && !customer.rewardVoucher) {
@@ -288,7 +288,6 @@ app.post(
       }
       const entry = {
         code,
-        orderNote: String(orderNote).trim() || 'Online Bouquet Order',
         customerHint: String(customerHint).trim(),
         status: 'active',
         createdAt: new Date().toISOString(),
@@ -338,7 +337,6 @@ app.post(
       stampedAt: new Date().toISOString(),
       source: 'manual',
       code: null,
-      note: String(note).trim() || 'Online Bouquet Order',
     });
 
     if (customer.stamps.length === 6 && !customer.rewardVoucher) {

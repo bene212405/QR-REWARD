@@ -371,7 +371,6 @@ export function AdminPanel({ onSettingsUpdated }) {
   };
 
   const handleManualStamp = async (phone) => {
-    const note = manualNoteByPhone[phone] || 'Online Bouquet Order';
     const res = await fetch(`/api/admin/customers/${encodeURIComponent(phone)}/stamp`, {
       method: 'POST',
       headers: {
