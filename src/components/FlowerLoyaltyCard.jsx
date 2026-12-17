@@ -631,7 +631,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
                   fill={count === 5 ? '#B2721D' : '#8A7058'}
                   letterSpacing="0.05em"
                 >
-                  {count === 5 ? 'NEXT!' : 'SUNFLOWER'}
+                  {count === 5 ? 'NEXT!' : 'FREE Bouquet!!!'}
                 </text>
               </>
             )}
