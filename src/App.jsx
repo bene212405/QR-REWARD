@@ -254,14 +254,7 @@ export default function App() {
             <ShieldCheck size={14} />
             Seller Admin Portal
           </span>
-          <a
-            href="/"
-            className="btn-outline"
-            style={{ padding: '6px 12px', fontSize: '0.78rem', borderRadius: '999px', textDecoration: 'none' }}
-          >
-            <ExternalLink size={13} />
-            Customer Card Page
-          </a>
+         
         </header>
       )}
 

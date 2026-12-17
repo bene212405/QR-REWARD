@@ -834,22 +834,7 @@ export function AdminPanel({ onSettingsUpdated }) {
               />
             )}
             <div style={{ marginTop: '12px', display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={() => copyText(originUrl, 'shop-url')}
-              >
-                {copiedId === 'shop-url' ? <Check size={15} /> : <Copy size={15} />}
-                {copiedId === 'shop-url' ? 'Copied Customer Link!' : 'Copy Customer Link (/)'}
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={() => copyText(`${originUrl}/admin`, 'admin-url')}
-              >
-                {copiedId === 'admin-url' ? <Check size={15} /> : <Copy size={15} />}
-                {copiedId === 'admin-url' ? 'Copied Admin Link!' : 'Copy Private Admin Link (/admin)'}
-              </button>
+              
               <button
                 type="button"
                 className="btn-primary"
