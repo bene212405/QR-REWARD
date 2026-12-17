@@ -24,9 +24,9 @@ export default function App() {
     tagline: 'MADE BY HANDS, INSPIRED BY HEARTS.',
     subTagline: 'Handcrafted Happiness in Every Twist',
     milestone3Reward: 'Free Personalized Message Card or Ribbon Upgrade',
-    final6Reward: '20% OFF Your Next Bouquet or Free Mini Fuzzy Stem',
-    minSpendNote: '1 flower stamp per bouquet order (min. ₱350)',
-    messengerUrl: 'https://m.me/',
+    final6Reward: '+1 Flower Bouquet',
+    minSpendNote: '1 flower stamp per bouquet order (min. ₱270)',
+    messengerUrl: 'https://www.facebook.com/profile.php?id=61582810424688',
   });
 
   // Claim QR state from ?claim=CODE
