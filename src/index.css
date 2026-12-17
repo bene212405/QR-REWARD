@@ -215,18 +215,25 @@ body {
   gap: 10px;
 }
 
-.bulk-slip-card {
+.thankyou-card-landscape {
   background: #fcf9f3;
   border: 1.5px dashed #9a7e63;
-  border-radius: 14px;
-  padding: 12px 10px;
-  text-align: center;
+  border-radius: 12px;
+  padding: 10px 11px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  text-align: left;
   break-inside: avoid;
   page-break-inside: avoid;
+}
+
+@media (max-width: 520px) {
+  .bulk-print-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @page {
@@ -250,10 +257,23 @@ body {
   .print-only-slip {
     display: block !important;
     box-shadow: none !important;
-    border: 1.5px dashed #9a7e63 !important;
+    border: none !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+  .print-only-slip .thankyou-card-landscape {
+    width: 92mm !important;
+    min-height: 56mm !important;
+    margin: 0 auto !important;
+    padding: 4.5mm 5mm !important;
+    border-radius: 7px !important;
   }
   .print-bulk-active {
     display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    background: transparent !important;
   }
   .bulk-page-sheet {
     break-after: page;
@@ -266,11 +286,11 @@ body {
   .bulk-print-grid-4 {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    gap: 6mm !important;
+    gap: 5mm !important;
   }
-  .bulk-print-grid-4 .bulk-slip-card {
-    min-height: 132mm !important;
-    padding: 7mm 6mm !important;
+  .bulk-print-grid-4 .thankyou-card-landscape {
+    min-height: 118mm !important;
+    padding: 6mm !important;
     border-radius: 8px !important;
   }
   .bulk-print-grid-6 {
@@ -278,9 +298,20 @@ body {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 4.5mm !important;
   }
-  .bulk-print-grid-6 .bulk-slip-card {
-    min-height: 87mm !important;
+  .bulk-print-grid-6 .thankyou-card-landscape {
+    min-height: 86mm !important;
     padding: 4.5mm 5mm !important;
-    border-radius: 8px !important;
+    border-radius: 7px !important;
+  }
+  .bulk-print-grid-9 {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 3.5mm !important;
+  }
+  .bulk-print-grid-9 .thankyou-card-landscape {
+    min-height: 60mm !important;
+    padding: 3.5mm 4mm !important;
+    gap: 3mm !important;
+    border-radius: 6px !important;
   }
 }

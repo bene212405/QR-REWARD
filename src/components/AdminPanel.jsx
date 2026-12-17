@@ -17,7 +17,152 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ShopLogo } from './ShopLogo';
+function LandscapeThankYouCard({ entry, qrDataUrl, settings, compact = false }) {
+  const shopName = settings?.shopName || 'FuzzMade by JY';
+  const qrSize = compact ? 74 : 92;
+  const logoSize = compact ? 32 : 38;
+
+  return (
+    <div className="thankyou-card-landscape">
+      {/* Left Side: Brand, Thank You Message & Reward Info */}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: compact ? '4px' : '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+          <div
+            style={{
+              width: `${logoSize}px`,
+              height: `${logoSize}px`,
+              borderRadius: '50%',
+              overflow: 'hidden',
+              backgroundColor: '#EDE4D3',
+              border: '1.5px solid #C8B39B',
+              flexShrink: 0,
+            }}
+          >
+            <img
+              src="/logo.jpg"
+              alt={shopName}
+              style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+            />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div
+              className="font-serif-brand"
+              style={{
+                fontSize: compact ? '1.08rem' : '1.28rem',
+                fontWeight: 700,
+                color: '#3F3028',
+                lineHeight: 1.02,
+              }}
+            >
+              {shopName}
+            </div>
+            <div
+              style={{
+                fontSize: compact ? '0.52rem' : '0.58rem',
+                letterSpacing: '0.1em',
+                color: '#9A7E63',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                marginTop: '2px',
+              }}
+            >
+              Handcrafted with Love
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div
+            style={{
+              fontSize: compact ? '0.68rem' : '0.78rem',
+              fontWeight: 800,
+              color: '#617454',
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+            }}
+          >
+            Thank You for Your Order!
+          </div>
+          <div style={{ fontSize: compact ? '0.65rem' : '0.73rem', color: '#43342C', marginTop: '2px', lineHeight: 1.3 }}>
+            Scan the QR to collect <strong>1 Bouquet Stamp</strong>.
+          </div>
+        </div>
+
+        <div
+          style={{
+            paddingTop: compact ? '4px' : '5px',
+            borderTop: '1px dashed #D4C1A8',
+            fontSize: compact ? '0.6rem' : '0.67rem',
+            color: '#6B574C',
+            lineHeight: 1.3,
+          }}
+        >
+          <div>
+            6/6 Reward: <strong>{settings?.final6Reward}</strong>
+          </div>
+          <div style={{ marginTop: '2px', opacity: 0.9 }}>
+            {entry.orderNote}
+            {entry.customerHint ? ` • ${entry.customerHint}` : ''}
+          </div>
+        </div>
+      </div>
+
+      {/* Right Side: Small QR + Claim Code */}
+      <div
+        style={{
+          flexShrink: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingLeft: compact ? '6px' : '8px',
+          borderLeft: '1px dashed #D4C1A8',
+        }}
+      >
+        {qrDataUrl ? (
+          <img
+            src={qrDataUrl}
+            alt={`QR code for ${entry.code}`}
+            style={{
+              width: `${qrSize}px`,
+              height: `${qrSize}px`,
+              borderRadius: '8px',
+              border: '1.5px solid #D4C1A8',
+              padding: '2px',
+              background: '#FAF6EE',
+              display: 'block',
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              width: `${qrSize}px`,
+              height: `${qrSize}px`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '0.65rem',
+              color: 'var(--cocoa)',
+            }}
+          >
+            QR...
+          </div>
+        )}
+        <div
+          style={{
+            marginTop: '4px',
+            fontSize: compact ? '0.64rem' : '0.72rem',
+            fontWeight: 800,
+            letterSpacing: '0.06em',
+            color: '#3F3028',
+          }}
+        >
+          {entry.code}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function AdminPanel({ onSettingsUpdated }) {
   const [pinInput, setPinInput] = useState('');
@@ -36,7 +181,7 @@ export function AdminPanel({ onSettingsUpdated }) {
   const [selectedCode, setSelectedCode] = useState(null);
   const [selectedQrUrl, setSelectedQrUrl] = useState('');
   const [bulkSelectedCodes, setBulkSelectedCodes] = useState([]);
-  const [bulkPerPage, setBulkPerPage] = useState(4); // 4 or 6 slips per A4 page
+  const [bulkPerPage, setBulkPerPage] = useState(9); // 4, 6, or 9 slips per A4 page
   const [bulkQrMap, setBulkQrMap] = useState({});
   const [printMode, setPrintMode] = useState('single'); // 'single' | 'bulk'
   const [shopQrUrl, setShopQrUrl] = useState('');
@@ -198,7 +343,9 @@ export function AdminPanel({ onSettingsUpdated }) {
       }
       if (data.created?.length > 1) {
         setBulkSelectedCodes(data.created.map((c) => c.code));
-        if (data.created.length === 6 || data.created.length === 12) {
+        if (data.created.length === 9 || data.created.length === 18) {
+          setBulkPerPage(9);
+        } else if (data.created.length === 6 || data.created.length === 12) {
           setBulkPerPage(6);
         } else if (data.created.length === 4) {
           setBulkPerPage(4);
@@ -375,6 +522,7 @@ export function AdminPanel({ onSettingsUpdated }) {
 
   return (
     <div style={{ display: 'grid', gap: '16px' }}>
+      <style>{`@page { size: A4 ${printMode === 'bulk' && bulkPerPage === 9 ? 'landscape' : 'portrait'}; margin: 7mm; }`}</style>
       {toast && (
         <div
           className="brand-card no-print bloom-pop"
@@ -523,7 +671,8 @@ export function AdminPanel({ onSettingsUpdated }) {
                   <option value={1}>1 Claim QR</option>
                   <option value={4}>4 Claim QRs (1 A4 Sheet)</option>
                   <option value={6}>6 Claim QRs (1 A4 Sheet)</option>
-                  <option value={12}>12 Claim QRs (2 A4 Sheets)</option>
+                  <option value={9}>9 Claim QRs (1 A4 Landscape)</option>
+                  <option value={18}>18 Claim QRs (2 A4 Landscape)</option>
                 </select>
               </div>
               <button type="submit" className="btn-sage">
@@ -533,65 +682,15 @@ export function AdminPanel({ onSettingsUpdated }) {
             </form>
           </div>
 
-          {/* Selected Claim QR & Printable Thank-You Slip */}
+          {/* Selected Claim QR & Printable Thank-You Card (Landscape) */}
           {selectedCode && (
-            <div className={`brand-card ${printMode === 'single' ? 'print-only-slip' : 'no-print'}`} style={{ padding: '22px' }}>
-              <div style={{ textAlign: 'center', maxWidth: '340px', margin: '0 auto' }}>
-                <ShopLogo
-                  shopName={overview.settings.shopName || 'FuzzMade by JY'}
-                  tagline={overview.settings.tagline}
-                  subTagline={overview.settings.subTagline}
-                  compact
+            <div className={`brand-card ${printMode === 'single' ? 'print-only-slip' : 'no-print'}`} style={{ padding: '20px' }}>
+              <div style={{ maxWidth: '410px', margin: '0 auto' }}>
+                <LandscapeThankYouCard
+                  entry={selectedCode}
+                  qrDataUrl={selectedQrUrl}
+                  settings={overview.settings}
                 />
-                <div
-                  style={{
-                    margin: '12px 0 8px',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    color: 'var(--sage)',
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Thank You for Your Order!
-                </div>
-                <p style={{ margin: '0 0 12px', fontSize: '0.83rem', color: 'var(--cocoa)' }}>
-                  Scan this QR code to add <strong>1 Bouquet Flower Stamp</strong> to your digital loyalty card.
-                </p>
-
-                {selectedQrUrl && (
-                  <img
-                    src={selectedQrUrl}
-                    alt={`QR code for ${selectedCode.code}`}
-                    style={{
-                      width: '190px',
-                      height: '190px',
-                      borderRadius: '16px',
-                      border: '2px solid var(--kraft-border)',
-                      padding: '6px',
-                      background: '#FAF6EE',
-                    }}
-                  />
-                )}
-
-                <div style={{ marginTop: '10px', fontSize: '0.95rem', fontWeight: 800, letterSpacing: '0.08em' }}>
-                  {selectedCode.code}
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--cocoa)', marginTop: '3px' }}>
-                  {selectedCode.orderNote}
-                  {selectedCode.customerHint ? ` • For ${selectedCode.customerHint}` : ''}
-                </div>
-                <div
-                  style={{
-                    marginTop: '10px',
-                    paddingTop: '10px',
-                    borderTop: '1px dashed var(--kraft-border)',
-                    fontSize: '0.74rem',
-                    color: 'var(--cocoa)',
-                  }}
-                >
-                  Collect 5 flowers + 6th center bloom for: <strong>{overview.settings.final6Reward}</strong>
-                </div>
               </div>
 
               <div
@@ -601,7 +700,7 @@ export function AdminPanel({ onSettingsUpdated }) {
                   gap: '8px',
                   flexWrap: 'wrap',
                   justifyContent: 'center',
-                  marginTop: '16px',
+                  marginTop: '14px',
                 }}
               >
                 <button
@@ -622,13 +721,13 @@ export function AdminPanel({ onSettingsUpdated }) {
                 </button>
                 <button type="button" className="btn-outline" onClick={() => triggerPrint('single')}>
                   <Printer size={15} />
-                  Print Thank-You Slip
+                  Print Thank-You Card
                 </button>
               </div>
             </div>
           )}
 
-          {/* Bulk Print Sheet (4 or 6 Slips per A4 Page) */}
+          {/* Bulk Print Sheet (4, 6, or 9 Landscape Cards per A4 Page) */}
           {(() => {
             const codeById = new Map((overview.claimCodes || []).map((c) => [c.code, c]));
             const bulkItems = bulkSelectedCodes.map((code) => codeById.get(code)).filter(Boolean);
@@ -636,7 +735,7 @@ export function AdminPanel({ onSettingsUpdated }) {
             for (let i = 0; i < bulkItems.length; i += bulkPerPage) {
               bulkPages.push(bulkItems.slice(i, i + bulkPerPage));
             }
-            const isSixUp = bulkPerPage === 6;
+            const isCompact = bulkPerPage >= 6;
 
             return (
               <div className={`brand-card ${printMode === 'bulk' && bulkItems.length > 0 ? 'print-bulk-active' : 'no-print'}`} style={{ padding: '18px' }}>
@@ -654,12 +753,12 @@ export function AdminPanel({ onSettingsUpdated }) {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '0.98rem' }}>
                       <LayoutGrid size={16} color="var(--sage)" />
-                      <span>Bulk Print Sheet (A4)</span>
+                      <span>Bulk Print Sheet (A4 Landscape Cards)</span>
                     </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--cocoa)', marginTop: '2px' }}>
                       {bulkItems.length > 0
-                        ? `${bulkItems.length} slip(s) selected • ${bulkPages.length} A4 page(s) (${bulkPerPage} per page)`
-                        : 'Select claim codes below or generate a batch to print 4 or 6 slips on one A4 sheet.'}
+                        ? `${bulkItems.length} card(s) selected • ${bulkPages.length} A4 page(s) (${bulkPerPage === 9 ? '9/A4 Landscape 3×3' : bulkPerPage === 6 ? '6/A4 Portrait 2×3' : '4/A4 Portrait 2×2'})`
+                        : 'Select claim codes below or generate a batch to print 4, 6, or 9 landscape cards on A4.'}
                     </div>
                   </div>
 
@@ -667,18 +766,26 @@ export function AdminPanel({ onSettingsUpdated }) {
                     <button
                       type="button"
                       className={bulkPerPage === 4 ? 'btn-primary' : 'btn-outline'}
-                      style={{ padding: '6px 11px', fontSize: '0.76rem', borderRadius: '999px' }}
+                      style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '999px' }}
                       onClick={() => setBulkPerPage(4)}
                     >
-                      4 / A4 (2×2)
+                      4 / A4
                     </button>
                     <button
                       type="button"
                       className={bulkPerPage === 6 ? 'btn-primary' : 'btn-outline'}
-                      style={{ padding: '6px 11px', fontSize: '0.76rem', borderRadius: '999px' }}
+                      style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '999px' }}
                       onClick={() => setBulkPerPage(6)}
                     >
-                      6 / A4 (2×3)
+                      6 / A4
+                    </button>
+                    <button
+                      type="button"
+                      className={bulkPerPage === 9 ? 'btn-primary' : 'btn-outline'}
+                      style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '999px' }}
+                      onClick={() => setBulkPerPage(9)}
+                    >
+                      9 / A4 (3×3)
                     </button>
                     {bulkItems.length > 0 && (
                       <button
@@ -715,114 +822,13 @@ export function AdminPanel({ onSettingsUpdated }) {
                         )}
                         <div className={`bulk-print-grid bulk-print-grid-${bulkPerPage}`}>
                           {pageSlips.map((entry) => (
-                            <div key={entry.code} className="bulk-slip-card">
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                                <div
-                                  style={{
-                                    width: isSixUp ? '32px' : '38px',
-                                    height: isSixUp ? '32px' : '38px',
-                                    borderRadius: '50%',
-                                    overflow: 'hidden',
-                                    backgroundColor: '#EDE4D3',
-                                    border: '1.5px solid #C8B39B',
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  <img
-                                    src="/logo.jpg"
-                                    alt={overview.settings.shopName || 'FuzzMade by JY'}
-                                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                                  />
-                                </div>
-                                <div
-                                  className="font-serif-brand"
-                                  style={{
-                                    fontSize: isSixUp ? '1.05rem' : '1.22rem',
-                                    fontWeight: 700,
-                                    color: '#3F3028',
-                                    lineHeight: 1.05,
-                                    textAlign: 'left',
-                                  }}
-                                >
-                                  {overview.settings.shopName || 'FuzzMade by JY'}
-                                </div>
-                              </div>
-
-                              <div style={{ margin: isSixUp ? '4px 0 3px' : '6px 0 4px' }}>
-                                <div
-                                  style={{
-                                    fontSize: isSixUp ? '0.62rem' : '0.68rem',
-                                    fontWeight: 800,
-                                    color: '#617454',
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                  }}
-                                >
-                                  Thank You for Your Order!
-                                </div>
-                                <div style={{ fontSize: isSixUp ? '0.66rem' : '0.72rem', color: '#6B574C', marginTop: '2px' }}>
-                                  Scan QR to add <strong>1 Bouquet Stamp</strong>
-                                </div>
-                              </div>
-
-                              {bulkQrMap[entry.code] ? (
-                                <img
-                                  src={bulkQrMap[entry.code]}
-                                  alt={`QR ${entry.code}`}
-                                  style={{
-                                    width: isSixUp ? '106px' : '136px',
-                                    height: isSixUp ? '106px' : '136px',
-                                    borderRadius: '10px',
-                                    border: '1.5px solid #D4C1A8',
-                                    padding: '3px',
-                                    background: '#FAF6EE',
-                                  }}
-                                />
-                              ) : (
-                                <div
-                                  style={{
-                                    width: isSixUp ? '106px' : '136px',
-                                    height: isSixUp ? '106px' : '136px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontSize: '0.7rem',
-                                    color: 'var(--cocoa)',
-                                  }}
-                                >
-                                  Generating QR...
-                                </div>
-                              )}
-
-                              <div style={{ width: '100%', marginTop: isSixUp ? '4px' : '6px' }}>
-                                <div
-                                  style={{
-                                    fontSize: isSixUp ? '0.78rem' : '0.86rem',
-                                    fontWeight: 800,
-                                    letterSpacing: '0.07em',
-                                    color: '#3F3028',
-                                  }}
-                                >
-                                  {entry.code}
-                                </div>
-                                <div style={{ fontSize: isSixUp ? '0.62rem' : '0.68rem', color: '#6B574C', marginTop: '1px' }}>
-                                  {entry.orderNote}
-                                  {entry.customerHint ? ` • ${entry.customerHint}` : ''}
-                                </div>
-                                <div
-                                  style={{
-                                    marginTop: isSixUp ? '4px' : '6px',
-                                    paddingTop: isSixUp ? '4px' : '5px',
-                                    borderTop: '1px dashed #D4C1A8',
-                                    fontSize: isSixUp ? '0.58rem' : '0.64rem',
-                                    color: '#6B574C',
-                                    lineHeight: 1.25,
-                                  }}
-                                >
-                                  6/6 Reward: <strong>{overview.settings.final6Reward}</strong>
-                                </div>
-                              </div>
-                            </div>
+                            <LandscapeThankYouCard
+                              key={entry.code}
+                              entry={entry}
+                              qrDataUrl={bulkQrMap[entry.code]}
+                              settings={overview.settings}
+                              compact={isCompact}
+                            />
                           ))}
                         </div>
                       </div>
@@ -894,6 +900,14 @@ export function AdminPanel({ onSettingsUpdated }) {
                 onClick={() => selectActiveForBulk(6)}
               >
                 Top 6 Active
+              </button>
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                onClick={() => selectActiveForBulk(9)}
+              >
+                Top 9 Active
               </button>
               <button
                 type="button"
