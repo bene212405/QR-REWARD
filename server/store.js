@@ -261,6 +261,18 @@ async function redisRestCommand(commandArgs) {
   return res.json();
 }
 
+function getSupabaseHeaders(key, extra = {}) {
+  const headers = {
+    apikey: key,
+    ...extra,
+  };
+  // Legacy anon/service_role keys are JWTs (eyJ...); new sb_publishable_/sb_secret_ keys must NOT be sent as Bearer JWTs.
+  if (key.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
 export async function readDb() {
   const pool = getPgPool();
   if (pool) {
@@ -279,14 +291,16 @@ export async function readDb() {
     const res = await fetch(
       `${sb.url}/rest/v1/fuzzmade_state?id=eq.${encodeURIComponent(PG_ROW_ID)}&select=data`,
       {
-        headers: {
-          apikey: sb.key,
-          Authorization: `Bearer ${sb.key}`,
-        },
+        headers: getSupabaseHeaders(sb.key),
       }
     );
     if (!res.ok) {
       const msg = await res.text();
+      if (msg.includes('PGRST205') || msg.includes('fuzzmade_state')) {
+        throw new Error(
+          'Table "fuzzmade_state" not found in Supabase. Please run supabase-setup.sql in Supabase SQL Editor.'
+        );
+      }
       throw new Error(`Supabase REST error (${res.status}): ${msg}`);
     }
     const rows = await res.json();
@@ -339,12 +353,10 @@ export async function writeDb(db) {
   if (sb) {
     const res = await fetch(`${sb.url}/rest/v1/fuzzmade_state?on_conflict=id`, {
       method: 'POST',
-      headers: {
-        apikey: sb.key,
-        Authorization: `Bearer ${sb.key}`,
+      headers: getSupabaseHeaders(sb.key, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates',
-      },
+      }),
       body: JSON.stringify({
         id: PG_ROW_ID,
         data: db,

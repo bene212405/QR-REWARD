@@ -59,13 +59,17 @@ export function AdminPanel({ onSettingsUpdated }) {
       const res = await fetch('/api/admin/overview', {
         headers: { 'x-admin-pin': pin },
       });
-      if (!res.ok) {
+      if (res.status === 401) {
         sessionStorage.removeItem('fuzzmade_admin_pin');
         setAdminPin('');
         setAuthError('Invalid PIN. Default PIN is 1234.');
         return;
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAuthError(data.error || `Server error (${res.status}). Check database setup.`);
+        return;
+      }
       setOverview(data);
       setSettingsForm(data.settings);
       sessionStorage.setItem('fuzzmade_admin_pin', pin);
