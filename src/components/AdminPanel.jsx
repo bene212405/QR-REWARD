@@ -100,10 +100,12 @@ function LandscapeThankYouCard({ entry, qrDataUrl, settings, compact = false }) 
           <div>
             6/6 Reward: <strong>{settings?.final6Reward}</strong>
           </div>
-          <div style={{ marginTop: '2px', opacity: 0.9 }}>
-            {entry.orderNote}
-            {entry.customerHint ? ` • ${entry.customerHint}` : ''}
-          </div>
+          {(() => {
+            const customNote =
+              entry.orderNote && entry.orderNote !== 'Online Bouquet Order' ? entry.orderNote : '';
+            const metaLine = [customNote, entry.customerHint].filter(Boolean).join(' • ');
+            return metaLine ? <div style={{ marginTop: '2px', opacity: 0.9 }}>{metaLine}</div> : null;
+          })()}
         </div>
       </div>
 
