@@ -463,7 +463,7 @@ export function AdminPanel({ onSettingsUpdated }) {
             <div className="brand-card print-only-slip" style={{ padding: '22px' }}>
               <div style={{ textAlign: 'center', maxWidth: '340px', margin: '0 auto' }}>
                 <ShopLogo
-                  shopName={overview.settings.shopName}
+                  shopName={overview.settings.shopName || 'FuzzMade by JY'}
                   tagline={overview.settings.tagline}
                   subTagline={overview.settings.subTagline}
                   compact
@@ -866,6 +866,16 @@ export function AdminPanel({ onSettingsUpdated }) {
               Customize Rewards & Shop Details
             </h3>
             <form onSubmit={handleSaveSettings} style={{ display: 'grid', gap: '12px' }}>
+              <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                Shop / Page Name
+                <input
+                  className="input-field"
+                  style={{ marginTop: '4px' }}
+                  value={settingsForm.shopName || ''}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, shopName: e.target.value })}
+                />
+              </label>
+
               <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
                 3rd Flower Mini-Perk
                 <input

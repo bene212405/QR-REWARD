@@ -229,7 +229,7 @@ function getSupabaseHeaders(key, extra = {}) {
   return headers;
 }
 
-export async function readDb() {
+async function readRawDb() {
   const pool = getPgPool();
   if (pool) {
     await ensurePgTable(pool);
@@ -290,6 +290,15 @@ export async function readDb() {
   const dbPath = ensureFileDb();
   const raw = fs.readFileSync(dbPath, 'utf-8');
   return JSON.parse(raw);
+}
+
+export async function readDb() {
+  const db = await readRawDb();
+  if (db?.settings?.shopName === 'FuzzMade by J&Y') {
+    db.settings.shopName = 'FuzzMade by JY';
+    await writeDb(db);
+  }
+  return db;
 }
 
 export async function writeDb(db) {
