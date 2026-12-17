@@ -1,0 +1,58 @@
+{
+  "settings": {
+    "shopName": "FuzzMade by J&Y",
+    "tagline": "MADE BY HANDS, INSPIRED BY HEARTS.",
+    "subTagline": "Handcrafted Happiness in Every Twist",
+    "milestone3Reward": "Free Personalized Message Card or Ribbon Upgrade",
+    "final6Reward": "20% OFF Your Next Bouquet or Free Mini Fuzzy Stem",
+    "minSpendNote": "1 petal stamp per bouquet order (min. ₱350)",
+    "messengerUrl": "https://m.me/",
+    "adminPin": "1234"
+  },
+  "customers": [
+    {
+      "phone": "09171234567",
+      "name": "Sample Customer (Mia)",
+      "socialHandle": "@mia.flores",
+      "occasionNote": "Anniversary: Oct 14",
+      "createdAt": "2026-12-17T04:33:41.319Z",
+      "stamps": [
+        {
+          "id": "st-demo-1",
+          "stampedAt": "2026-12-03T04:33:41.321Z",
+          "source": "qr-claim",
+          "code": "JY-SAMPLE1",
+          "note": "White Lily Fuzzy Bouquet"
+        },
+        {
+          "id": "st-demo-2",
+          "stampedAt": "2026-12-10T04:33:41.321Z",
+          "source": "qr-claim",
+          "code": "JY-SAMPLE2",
+          "note": "Pastel Tulip Wrap"
+        },
+        {
+          "id": "st-demo-3",
+          "stampedAt": "2026-12-15T04:33:41.321Z",
+          "source": "manual",
+          "code": null,
+          "note": "Birthday Mini Bouquet"
+        }
+      ],
+      "rewardVoucher": null,
+      "completedFlowers": 0,
+      "redemptionHistory": []
+    }
+  ],
+  "claimCodes": [
+    {
+      "code": "JY-BLOOM1",
+      "orderNote": "Demo Order — Lily Bouquet",
+      "customerHint": "",
+      "status": "active",
+      "createdAt": "2026-12-17T04:33:41.321Z",
+      "claimedByPhone": null,
+      "claimedAt": null
+    }
+  ]
+}
