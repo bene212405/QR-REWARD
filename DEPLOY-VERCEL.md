@@ -1,21 +1,24 @@
 # Deploying FuzzMade by J&Y Loyalty Card to Vercel
 
-This project is pre-configured for **Vercel** (`vercel.json` + `api/index.js`) with **Upstash Redis** for permanent cloud storage.
+This project is pre-configured for **Vercel** (`vercel.json` + `api/index.js`) with **Supabase (Postgres)** or **Redis** for permanent cloud storage.
 
-## 1. Push or Upload to GitHub (or use Vercel CLI)
-- If using GitHub: push this folder to a GitHub repository, then import it in [Vercel](https://vercel.com/new).
-- If using Vercel CLI directly from this folder:
-  ```powershell
-  npx vercel --prod
-  ```
+## 1. Connect to Vercel
+Import your GitHub repository (`bene212405/QR-REWARD`) in [Vercel](https://vercel.com/new).
 
-## 2. Connect Free Persistent Storage (Important!)
-Without a cloud database, Vercel's serverless filesystem resets after inactivity.
+## 2. Connect Free Persistent Storage (Supabase — Recommended)
+### Option A: Via Vercel Storage (Easiest — Zero SQL needed)
 1. Open your project in the **Vercel Dashboard**.
-2. Go to the **Storage** tab &rarr; **Browse Marketplace** &rarr; select **Upstash** (Serverless Redis, free tier).
-3. Create a free Redis database and link it to your project (Production + Preview).
-   - Vercel automatically adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`).
-4. **Redeploy** once so the environment variables take effect.
+2. Go to the **Storage** tab &rarr; **Create Database / Browse Marketplace** &rarr; select **Supabase** (Free tier).
+3. Create and connect it to your project (Production + Preview).
+   - Vercel automatically injects `POSTGRES_URL` (the table `fuzzmade_state` is created automatically on first load).
+4. **Redeploy** once in the **Deployments** tab.
+
+### Option B: Manual Supabase Project (`supabase.com`)
+1. Create a free project on [supabase.com](https://supabase.com).
+2. Either:
+   - Copy the Postgres **Connection string** (Transaction/Session pooler) into Vercel **Settings &rarr; Environment Variables** as `POSTGRES_URL` (table auto-creates!), **OR**
+   - Run `supabase-setup.sql` in Supabase **SQL Editor** and add `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` to Vercel Environment Variables.
+3. **Redeploy** once so the environment variables take effect.
 
 ## 3. Separate URLs & First Setup
 - **Customer Link (QR Code):** `https://your-site.vercel.app/` (no admin button shown to customers)

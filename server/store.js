@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Redis from 'ioredis';
+import pg from 'pg';
+
+const { Pool } = pg;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -9,8 +12,11 @@ const LOCAL_DATA_DIR = path.join(__dirname, '..', 'data');
 const LOCAL_DB_PATH = path.join(LOCAL_DATA_DIR, 'db.json');
 const TMP_DB_PATH = '/tmp/fuzzmade-db.json';
 const REDIS_KEY = 'fuzzmade:loyalty:db';
+const PG_ROW_ID = 'main';
 
 let redisClient = null;
+let pgPool = null;
+let pgTableReady = false;
 
 const DEFAULT_DB = {
   settings: {
@@ -71,6 +77,76 @@ const DEFAULT_DB = {
   ],
 };
 
+function getPostgresUrl() {
+  const direct =
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.DATABASE_URL ||
+    process.env.SUPABASE_DB_URL;
+  if (direct) return direct;
+
+  for (const key of Object.keys(process.env)) {
+    if (
+      (key.endsWith('_POSTGRES_URL') || key.endsWith('_DATABASE_URL')) &&
+      process.env[key] &&
+      !key.endsWith('_NO_SSL')
+    ) {
+      return process.env[key];
+    }
+  }
+  return null;
+}
+
+function getPgPool() {
+  const url = getPostgresUrl();
+  if (!url) return null;
+  if (!pgPool) {
+    const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
+    pgPool = new Pool({
+      connectionString: url,
+      max: 3,
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+    });
+  }
+  return pgPool;
+}
+
+async function ensurePgTable(pool) {
+  if (pgTableReady) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS fuzzmade_state (
+      id TEXT PRIMARY KEY,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+  pgTableReady = true;
+}
+
+function getSupabaseRestConfig() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_ANON_KEY;
+  if (url && key) {
+    return { url: url.replace(/\/$/, ''), key };
+  }
+
+  for (const envKey of Object.keys(process.env)) {
+    if (envKey.endsWith('_SUPABASE_URL') && process.env[envKey]) {
+      const prefix = envKey.slice(0, -'_SUPABASE_URL'.length);
+      const roleKey =
+        process.env[`${prefix}_SUPABASE_SERVICE_ROLE_KEY`] ||
+        process.env[`${prefix}_SUPABASE_SECRET_KEY`];
+      if (roleKey) {
+        return { url: process.env[envKey].replace(/\/$/, ''), key: roleKey };
+      }
+    }
+  }
+  return null;
+}
+
 function getRestRedisConfig() {
   const exactUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const exactToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -78,7 +154,6 @@ function getRestRedisConfig() {
     return { url: exactUrl.replace(/\/$/, ''), token: exactToken };
   }
 
-  // Support custom Vercel Storage prefixes e.g. FUZZMADE_KV_REST_API_URL / FUZZMADE_UPSTASH_REDIS_REST_URL
   for (const key of Object.keys(process.env)) {
     if (key.endsWith('_REST_API_URL') || key.endsWith('_REDIS_REST_URL')) {
       const tokenKey = key.replace(/_URL$/, '_TOKEN');
@@ -120,6 +195,8 @@ function getTcpRedisClient() {
 }
 
 export function getStorageMode() {
+  if (getPostgresUrl()) return 'postgres';
+  if (getSupabaseRestConfig()) return 'supabase-rest';
   if (getRestRedisConfig() || getTcpRedisUrl()) return 'redis';
   if (process.env.VERCEL) return 'ephemeral-tmp';
   return 'local-file';
@@ -159,6 +236,42 @@ async function redisRestCommand(commandArgs) {
 }
 
 export async function readDb() {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePgTable(pool);
+    const result = await pool.query('SELECT data FROM fuzzmade_state WHERE id = $1', [PG_ROW_ID]);
+    if (result.rows.length === 0) {
+      const initial = structuredClone(DEFAULT_DB);
+      await writeDb(initial);
+      return initial;
+    }
+    return result.rows[0].data;
+  }
+
+  const sb = getSupabaseRestConfig();
+  if (sb) {
+    const res = await fetch(
+      `${sb.url}/rest/v1/fuzzmade_state?id=eq.${encodeURIComponent(PG_ROW_ID)}&select=data`,
+      {
+        headers: {
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`,
+        },
+      }
+    );
+    if (!res.ok) {
+      const msg = await res.text();
+      throw new Error(`Supabase REST error (${res.status}): ${msg}`);
+    }
+    const rows = await res.json();
+    if (!rows.length) {
+      const initial = structuredClone(DEFAULT_DB);
+      await writeDb(initial);
+      return initial;
+    }
+    return rows[0].data;
+  }
+
   if (getRestRedisConfig()) {
     const data = await redisRestCommand(['GET', REDIS_KEY]);
     if (!data?.result) {
@@ -184,6 +297,41 @@ export async function readDb() {
 }
 
 export async function writeDb(db) {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePgTable(pool);
+    await pool.query(
+      `INSERT INTO fuzzmade_state (id, data, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [PG_ROW_ID, JSON.stringify(db)]
+    );
+    return;
+  }
+
+  const sb = getSupabaseRestConfig();
+  if (sb) {
+    const res = await fetch(`${sb.url}/rest/v1/fuzzmade_state?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        apikey: sb.key,
+        Authorization: `Bearer ${sb.key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        id: PG_ROW_ID,
+        data: db,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!res.ok) {
+      const msg = await res.text();
+      throw new Error(`Supabase write error (${res.status}): ${msg}`);
+    }
+    return;
+  }
+
   if (getRestRedisConfig()) {
     await redisRestCommand(['SET', REDIS_KEY, JSON.stringify(db)]);
     return;

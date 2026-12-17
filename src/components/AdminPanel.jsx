@@ -314,7 +314,7 @@ export function AdminPanel({ onSettingsUpdated }) {
           }}
         >
           <strong>Temporary Storage Mode:</strong> No cloud database connected yet, so QR codes &amp; stamps cannot sync
-          across requests. Connect <strong>Upstash Redis</strong> or <strong>Redis</strong> in Vercel Project &rarr;{' '}
+          across requests. Connect <strong>Supabase</strong> (or <strong>Redis</strong>) in Vercel Project &rarr;{' '}
           <em>Storage</em>, then <strong>Redeploy</strong>.
         </div>
       ) : (
@@ -322,13 +322,19 @@ export function AdminPanel({ onSettingsUpdated }) {
           <span
             className="pill-badge"
             style={{
-              background: overview.storageMode === 'redis' ? 'var(--sage-soft)' : '#EFE7D8',
+              background: overview.storageMode !== 'local-file' ? 'var(--sage-soft)' : '#EFE7D8',
               border: '1px solid var(--kraft-border)',
-              color: overview.storageMode === 'redis' ? 'var(--sage)' : 'var(--cocoa)',
+              color: overview.storageMode !== 'local-file' ? 'var(--sage)' : 'var(--cocoa)',
               fontSize: '0.72rem',
             }}
           >
-            {overview.storageMode === 'redis' ? 'Cloud Synced (Redis)' : 'Local File Storage (PC)'}
+            {overview.storageMode === 'postgres'
+              ? 'Cloud Synced (Supabase / Postgres)'
+              : overview.storageMode === 'supabase-rest'
+                ? 'Cloud Synced (Supabase)'
+                : overview.storageMode === 'redis'
+                  ? 'Cloud Synced (Redis)'
+                  : 'Local File Storage (PC)'}
           </span>
         </div>
       )}
