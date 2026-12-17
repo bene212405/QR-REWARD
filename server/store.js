@@ -29,52 +29,8 @@ const DEFAULT_DB = {
     messengerUrl: 'https://www.facebook.com/profile.php?id=61582810424688',
     adminPin: '0827',
   },
-  customers: [
-    {
-      phone: '09171234567',
-      name: 'Sample Customer (Mia)',
-      socialHandle: '@mia.flores',
-      occasionNote: 'Anniversary: Oct 14',
-      createdAt: new Date().toISOString(),
-      stamps: [
-        {
-          id: 'st-demo-1',
-          stampedAt: new Date(Date.now() - 86400000 * 14).toISOString(),
-          source: 'qr-claim',
-          code: 'JY-SAMPLE1',
-          note: 'White Lily Fuzzy Bouquet',
-        },
-        {
-          id: 'st-demo-2',
-          stampedAt: new Date(Date.now() - 86400000 * 7).toISOString(),
-          source: 'qr-claim',
-          code: 'JY-SAMPLE2',
-          note: 'Pastel Tulip Wrap',
-        },
-        {
-          id: 'st-demo-3',
-          stampedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-          source: 'manual',
-          code: null,
-          note: 'Birthday Mini Bouquet',
-        },
-      ],
-      rewardVoucher: null,
-      completedFlowers: 0,
-      redemptionHistory: [],
-    },
-  ],
-  claimCodes: [
-    {
-      code: 'JY-BLOOM1',
-      orderNote: 'Demo Order — Lily Bouquet',
-      customerHint: '',
-      status: 'active',
-      createdAt: new Date().toISOString(),
-      claimedByPhone: null,
-      claimedAt: null,
-    },
-  ],
+  customers: [],
+  claimCodes: [],
 };
 
 function getPostgresUrl() {

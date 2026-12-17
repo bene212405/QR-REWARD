@@ -221,24 +221,6 @@ export default function App() {
     setJustStampedIndex(null);
   };
 
-  const openDemoCustomer = async () => {
-    setPhone('09171234567');
-    setFormError('');
-    const res = await fetch('/api/customers/lookup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: '09171234567' }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.customer) {
-        localStorage.setItem('fuzzmade_phone', data.customer.phone);
-        setCustomer(data.customer);
-        setSavedProfile(data.customer);
-      }
-    }
-  };
-
   const showQuickOneTapClaim =
     Boolean(claimCode) &&
     claimInfo?.status === 'active' &&
@@ -515,26 +497,6 @@ export default function App() {
                           : 'View My Bouquet Card'}
                   </button>
                 </form>
-
-                {!claimCode && (
-                  <div style={{ marginTop: '14px', textAlign: 'center' }}>
-                    <button
-                      type="button"
-                      onClick={openDemoCustomer}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--taupe)',
-                        fontSize: '0.76rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        textDecoration: 'underline',
-                      }}
-                    >
-                      Preview sample flower card
-                    </button>
-                  </div>
-                )}
               </div>
 
               {/* 3-Step Visual Guide */}

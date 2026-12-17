@@ -187,6 +187,16 @@ export function AdminPanel({ onSettingsUpdated }) {
     fetchOverview(adminPin);
   };
 
+  const handleDeleteCustomer = async (customer) => {
+    if (!window.confirm(`Remove ${customer.name} (${customer.phone}) from your loyalty list?`)) return;
+    await fetch(`/api/admin/customers/${encodeURIComponent(customer.phone)}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-pin': adminPin },
+    });
+    showToast(`Removed ${customer.name}.`);
+    fetchOverview(adminPin);
+  };
+
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     const res = await fetch('/api/admin/settings', {
@@ -781,6 +791,16 @@ export function AdminPanel({ onSettingsUpdated }) {
                         Undo Last
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: '8px 10px', fontSize: '0.8rem', color: 'var(--danger)' }}
+                      onClick={() => handleDeleteCustomer(c)}
+                      title="Delete customer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 </div>
               );
