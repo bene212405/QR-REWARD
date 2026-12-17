@@ -23,8 +23,8 @@ export default function App() {
     shopName: 'FuzzMade by J&Y',
     tagline: 'MADE BY HANDS, INSPIRED BY HEARTS.',
     subTagline: 'Handcrafted Happiness in Every Twist',
-    milestone3Reward: 'Free Personalized Message Card or Ribbon Upgrade',
-    final6Reward: '+1 Flower Bouquet',
+    milestone3Reward: 'Free 1 Mini Bouquet',
+    final6Reward: 'Free 1 Flower Bouquet',
     minSpendNote: '1 flower stamp per bouquet order (min. ₱270)',
     messengerUrl: 'https://www.facebook.com/profile.php?id=61582810424688',
   });
