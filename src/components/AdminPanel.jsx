@@ -159,8 +159,13 @@ export function AdminPanel({ onSettingsUpdated }) {
       body: JSON.stringify({ note }),
     });
     if (res.ok) {
+      const data = await res.json();
       setManualNoteByPhone((prev) => ({ ...prev, [phone]: '' }));
-      showToast('Added +1 flower stamp!');
+      showToast(
+        data.referralBonus?.awarded
+          ? `Added +1 stamp + Referral Bonus (+1 each with ${data.referralBonus.referrerName})!`
+          : 'Added +1 flower stamp!'
+      );
       fetchOverview(adminPin);
     } else {
       const err = await res.json();
@@ -375,6 +380,7 @@ export function AdminPanel({ onSettingsUpdated }) {
           { label: 'Active Claim QRs', value: overview.stats.activeCodes },
           { label: 'Flowers Stamped', value: overview.stats.totalStampsGiven },
           { label: 'Full Bouquets (6/6)', value: overview.stats.completedBlooms },
+          { label: 'Referrals', value: overview.stats.totalReferrals || 0 },
         ].map((stat) => (
           <div
             key={stat.label}
@@ -711,6 +717,44 @@ export function AdminPanel({ onSettingsUpdated }) {
                           Note: {c.occasionNote}
                         </div>
                       )}
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: '6px',
+                          flexWrap: 'wrap',
+                          marginTop: '6px',
+                          fontSize: '0.72rem',
+                        }}
+                      >
+                        {c.referralCode && (
+                          <span
+                            style={{
+                              background: '#EFE7D8',
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              fontWeight: 600,
+                              color: 'var(--cocoa)',
+                            }}
+                          >
+                            Ref: {c.referralCode} • Invited: {c.referralCount || 0}
+                          </span>
+                        )}
+                        {c.referredByCode && (
+                          <span
+                            style={{
+                              background: c.referralRewarded ? 'var(--sage-soft)' : 'var(--gold-soft)',
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              fontWeight: 600,
+                              color: c.referralRewarded ? 'var(--sage)' : '#87570E',
+                            }}
+                          >
+                            {c.referralRewarded
+                              ? `Referred by ${c.referredByName || c.referredByCode} (Bonus Given)`
+                              : `Referred by ${c.referredByName || c.referredByCode} (Pending 1st Order)`}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div style={{ textAlign: 'right' }}>
@@ -909,6 +953,29 @@ export function AdminPanel({ onSettingsUpdated }) {
                   value={settingsForm.adminPin}
                   onChange={(e) => setSettingsForm({ ...settingsForm, adminPin: e.target.value })}
                 />
+              </label>
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  background: '#F7F2E8',
+                  border: '1px solid var(--kraft-border)',
+                  borderRadius: '12px',
+                  padding: '10px 12px',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={settingsForm.referralEnabled !== false}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, referralEnabled: e.target.checked })}
+                  style={{ width: '16px', height: '16px', accentColor: 'var(--sage)' }}
+                />
+                <span>Enable Referral Bonus (+1 stamp each when an invited friend places their 1st order)</span>
               </label>
 
               <button type="submit" className="btn-primary">

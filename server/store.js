@@ -27,6 +27,7 @@ const DEFAULT_DB = {
     final6Reward: 'Free 1 Flower Bouquet',
     minSpendNote: '1 flower stamp per bouquet order (min. ₱270)',
     messengerUrl: 'https://www.facebook.com/profile.php?id=61582810424688',
+    referralEnabled: true,
     adminPin: '0827',
   },
   customers: [],
@@ -292,10 +293,36 @@ async function readRawDb() {
   return JSON.parse(raw);
 }
 
+export function createUniqueReferralCode(db) {
+  let code = generateCode('REF');
+  while (db?.customers?.some((c) => c.referralCode === code)) {
+    code = generateCode('REF');
+  }
+  return code;
+}
+
 export async function readDb() {
   const db = await readRawDb();
+  let changed = false;
+
   if (db?.settings?.shopName === 'FuzzMade by J&Y') {
     db.settings.shopName = 'FuzzMade by JY';
+    changed = true;
+  }
+  if (db?.settings && db.settings.referralEnabled === undefined) {
+    db.settings.referralEnabled = true;
+    changed = true;
+  }
+  if (Array.isArray(db?.customers)) {
+    for (const c of db.customers) {
+      if (!c.referralCode) {
+        c.referralCode = createUniqueReferralCode(db);
+        changed = true;
+      }
+    }
+  }
+
+  if (changed) {
     await writeDb(db);
   }
   return db;

@@ -8,7 +8,9 @@ import {
   Gift,
   Link2,
   MessageCircle,
+  Share2,
   Sparkles,
+  Users,
 } from 'lucide-react';
 
 // 5 spiral roses arranged around + 6th giant golden sunflower centerpiece
@@ -194,6 +196,8 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
   const [copiedVoucher, setCopiedVoucher] = useState(false);
   const [copiedMini, setCopiedMini] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedRefMsg, setCopiedRefMsg] = useState(false);
+  const [copiedRefLink, setCopiedRefLink] = useState(false);
 
   const stamps = customer?.stamps || [];
   const count = stamps.length;
@@ -237,6 +241,33 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const referralUrl = customer?.referralCode
+    ? `${window.location.origin}/?ref=${encodeURIComponent(customer.referralCode)}`
+    : '';
+
+  const copyReferralInvite = async () => {
+    if (!referralUrl) return;
+    const text = `Hi! Check out ${settings.shopName}'s handcrafted bouquets 🌸\nUse my referral link when you register & order your 1st bouquet — we BOTH get +1 bonus flower stamp!\n\nJoin here: ${referralUrl}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRefMsg(true);
+      setTimeout(() => setCopiedRefMsg(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const copyReferralLinkOnly = async () => {
+    if (!referralUrl) return;
+    try {
+      await navigator.clipboard.writeText(referralUrl);
+      setCopiedRefLink(true);
+      setTimeout(() => setCopiedRefLink(false), 2200);
     } catch {
       // ignore clipboard errors
     }
@@ -948,6 +979,115 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
           </div>
         </div>
       </div>
+
+      {/* Pending Referral Bonus Notice for Invited Friend */}
+      {settings.referralEnabled !== false && customer.referredByCode && !customer.referralRewarded && (
+        <div
+          style={{
+            marginTop: '12px',
+            background: '#EDF3E8',
+            border: '1px solid #A6BA96',
+            borderRadius: '14px',
+            padding: '10px 13px',
+            fontSize: '0.8rem',
+            color: '#3F5234',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <Users size={16} style={{ flexShrink: 0 }} />
+          <span>
+            Invited by <strong>{customer.referredByName || customer.referredByCode}</strong> — your{' '}
+            <strong>+1 Referral Bonus stamp</strong> (for both of you!) unlocks automatically on your 1st order!
+          </span>
+        </div>
+      )}
+
+      {/* Refer a Friend Card */}
+      {settings.referralEnabled !== false && customer.referralCode && (
+        <div
+          style={{
+            marginTop: '12px',
+            background: 'linear-gradient(135deg, #FBF6EC 0%, #F3E9D8 100%)',
+            border: '1px solid var(--kraft-border)',
+            borderRadius: '16px',
+            padding: '13px 14px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              flexWrap: 'wrap',
+              marginBottom: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '0.88rem' }}>
+              <Share2 size={15} color="var(--sage)" />
+              <span>Refer a Friend (+1 Stamp Each!)</span>
+            </div>
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                padding: '3px 9px',
+                borderRadius: '999px',
+                background: '#FFFFFF',
+                border: '1px solid var(--kraft-border)',
+                color: 'var(--cocoa)',
+              }}
+            >
+              Friends Invited: {customer.referralCount || 0}
+            </span>
+          </div>
+
+          <p style={{ margin: '0 0 10px', fontSize: '0.78rem', color: 'var(--cocoa)', lineHeight: 1.45 }}>
+            Share your link with a friend. When they place &amp; stamp their 1st bouquet order,{' '}
+            <strong>both of you get +1 bonus flower stamp!</strong>
+          </p>
+
+          {(customer.pendingReferralStamps || 0) > 0 && (
+            <div
+              style={{
+                marginBottom: '9px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                color: '#87570E',
+                background: 'var(--gold-soft)',
+                border: '1px solid var(--gold)',
+                borderRadius: '10px',
+                padding: '6px 10px',
+              }}
+            >
+              +{customer.pendingReferralStamps} pending referral stamp(s) saved for your next card after you redeem!
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ flex: '1 1 160px', padding: '9px 12px', fontSize: '0.8rem' }}
+              onClick={copyReferralInvite}
+            >
+              {copiedRefMsg ? <Check size={14} /> : <Share2 size={14} />}
+              {copiedRefMsg ? 'Invite Message Copied!' : 'Copy Invite Message'}
+            </button>
+            <button
+              type="button"
+              className="btn-outline"
+              style={{ flex: '1 1 130px', padding: '9px 12px', fontSize: '0.8rem' }}
+              onClick={copyReferralLinkOnly}
+            >
+              {copiedRefLink ? <Check size={14} /> : <Copy size={14} />}
+              {copiedRefLink ? 'Link Copied!' : `Copy Link (${customer.referralCode})`}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Footer Actions & Meta */}
       <div
