@@ -25,7 +25,7 @@ const DEFAULT_DB = {
     subTagline: 'Handcrafted Happiness in Every Twist',
     milestone3Reward: 'Free Personalized Message Card or Ribbon Upgrade',
     final6Reward: '20% OFF Your Next Bouquet or Free Mini Fuzzy Stem',
-    minSpendNote: '1 petal stamp per bouquet order (min. ₱350)',
+    minSpendNote: '1 flower stamp per bouquet order (min. ₱350)',
     messengerUrl: 'https://m.me/',
     adminPin: '0827',
   },

@@ -11,7 +11,16 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-const PETAL_ANGLES = [0, 72, 144, 216, 288];
+// 5 outer flowers arranged in a lush dome + 6th hero flower in the center of the bouquet
+const BOUQUET_FLOWERS = [
+  { id: 0, x: 104, y: 158, r: 25, rot: -18, stemPath: 'M104 158 Q128 206 176 248' },
+  { id: 1, x: 130, y: 96, r: 25, rot: -8, stemPath: 'M130 96 Q148 176 178 248' },
+  { id: 2, x: 180, y: 72, r: 26, rot: 0, stemPath: 'M180 72 Q178 160 180 248', isMilestone3: true },
+  { id: 3, x: 230, y: 96, r: 25, rot: 8, stemPath: 'M230 96 Q212 176 182 248' },
+  { id: 4, x: 256, y: 158, r: 25, rot: 18, stemPath: 'M256 158 Q232 206 184 248' },
+];
+
+const HERO_FLOWER = { id: 5, x: 180, y: 146, r: 32, stemPath: 'M180 146 L180 248' };
 
 function formatDate(iso) {
   if (!iso) return '';
@@ -24,6 +33,96 @@ function formatDate(iso) {
   } catch {
     return '';
   }
+}
+
+function MiniBloom({ flower, stamped, isNext, isSelected, isJustStamped, onSelect }) {
+  const { id, x, y, r, rot = 0, isMilestone3 } = flower;
+  const fillGrad = isMilestone3 ? 'url(#flowerMilestone)' : 'url(#flowerStamped)';
+  const strokeColor = isSelected
+    ? '#3F3028'
+    : stamped
+      ? isMilestone3
+        ? '#586B4C'
+        : '#9A7E63'
+      : isNext
+        ? '#876D54'
+        : '#CBB8A1';
+
+  return (
+    <g
+      transform={`translate(${x}, ${y})`}
+      onClick={() => stamped && onSelect(id)}
+      style={{ cursor: stamped ? 'pointer' : 'default' }}
+      className={`${isNext ? 'petal-next-pulse' : ''} ${isJustStamped ? 'bloom-pop' : ''}`}
+    >
+      {/* 5 Flower Petals around center */}
+      {[0, 72, 144, 216, 288].map((deg) => (
+        <g key={deg} transform={`rotate(${deg + rot})`}>
+          <ellipse
+            cx="0"
+            cy={-r * 0.56}
+            rx={r * 0.38}
+            ry={r * 0.52}
+            fill={stamped ? fillGrad : '#FCF9F3'}
+            stroke={strokeColor}
+            strokeWidth={isSelected ? '2.2' : stamped ? '1.7' : isNext ? '1.6' : '1.25'}
+            strokeDasharray={stamped ? 'none' : isNext ? '4 3' : '2.5 3'}
+            filter={stamped ? 'url(#softDrop)' : undefined}
+          />
+          {stamped && (
+            <path
+              d={`M0 ${-r * 0.25} L0 ${-r * 0.78}`}
+              stroke={isMilestone3 ? '#617454' : '#C59A74'}
+              strokeWidth="1"
+              strokeDasharray="2 2"
+              opacity="0.65"
+            />
+          )}
+        </g>
+      ))}
+
+      {/* Flower Center Disc */}
+      <circle
+        cx="0"
+        cy="0"
+        r={r * 0.43}
+        fill={stamped ? (isMilestone3 ? '#617454' : '#E2A647') : isMilestone3 ? '#EEF3E9' : '#F4EDE1'}
+        stroke={stamped ? (isMilestone3 ? '#46573C' : '#9E6A20') : isMilestone3 ? '#8DA07D' : '#D4C1A8'}
+        strokeWidth="1.4"
+      />
+
+      {stamped ? (
+        <path
+          d="M-4.2 0.4 L-1.1 3.5 L4.6 -3.1"
+          fill="none"
+          stroke={isMilestone3 ? '#FCF9F3' : '#3F3028'}
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <text
+          x="0"
+          y="3.8"
+          textAnchor="middle"
+          fontSize="10.5"
+          fontWeight="800"
+          fill={isMilestone3 ? '#4B5D40' : '#8A7058'}
+        >
+          {id + 1}
+        </text>
+      )}
+
+      {isMilestone3 && !stamped && (
+        <g transform={`translate(0, ${-r - 9})`}>
+          <rect x="-17" y="-8" width="34" height="13" rx="6.5" fill="#E6EDE0" stroke="#8DA07D" strokeWidth="1" />
+          <text x="0" y="1" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#46573C" letterSpacing="0.06em">
+            PERK
+          </text>
+        </g>
+      )}
+    </g>
+  );
 }
 
 export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null }) {
@@ -46,7 +145,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
 
   const copyVoucherMessage = async () => {
     if (!customer?.rewardVoucher) return;
-    const text = `Hi ${settings.shopName}! I completed my 6/6 Flower Loyalty Card! 🌸\nName: ${customer.name}\nMobile: ${customer.phone}\nVoucher Code: ${customer.rewardVoucher}\nReward: ${settings.final6Reward}`;
+    const text = `Hi ${settings.shopName}! I completed my 6/6 Bouquet Loyalty Card! 💐\nName: ${customer.name}\nMobile: ${customer.phone}\nVoucher Code: ${customer.rewardVoucher}\nReward: ${settings.final6Reward}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedVoucher(true);
@@ -94,7 +193,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
               fontWeight: 700,
             }}
           >
-            Handcrafted Loyalty Card
+            Handcrafted Bouquet Card
           </div>
           <h2
             className="font-serif-brand"
@@ -124,10 +223,10 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
             }}
           >
             <Sparkles size={14} />
-            {count} / 6 {isFullBloom ? 'Full Bloom!' : 'Petals'}
+            {count} / 6 {isFullBloom ? 'Full Bouquet!' : 'Flowers'}
           </div>
 
-          {/* Mini 6-dot progress bar */}
+          {/* Mini 6-flower progress bar */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }} aria-hidden="true">
             {[0, 1, 2, 3, 4].map((i) => (
               <span
@@ -154,7 +253,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
         </div>
       </div>
 
-      {/* Flower Petal SVG Stamp Canvas */}
+      {/* Bouquet with 6 Flowers SVG Canvas */}
       <div
         style={{
           background: 'linear-gradient(180deg, #F9F5EC 0%, #EFE6D5 100%)',
@@ -171,276 +270,203 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
             fontSize: '0.77rem',
             color: 'var(--cocoa)',
             fontWeight: 500,
-            marginBottom: '4px',
+            marginBottom: '2px',
           }}
         >
           {isFullBloom
-            ? 'All 5 petals & center bloom collected — your reward is ready!'
+            ? 'All 6 handcrafted flowers bloomed in your bouquet — reward unlocked!'
             : count === 5
-              ? '1 more bouquet order to bloom the 6th center stamp!'
-              : 'Collect 5 petals around, then bloom the 6th center stamp.'}
+              ? '1 more order to bloom the 6th center flower & complete your bouquet!'
+              : 'Collect 5 flowers around, then bloom the 6th center flower.'}
         </div>
 
         <svg
-          viewBox="0 0 340 330"
-          style={{ width: '100%', maxWidth: '332px', display: 'block', margin: '0 auto' }}
+          viewBox="0 0 360 355"
+          style={{ width: '100%', maxWidth: '345px', display: 'block', margin: '0 auto' }}
           role="img"
-          aria-label={`Flower loyalty card showing ${count} of 6 stamps`}
+          aria-label={`Bouquet loyalty card showing ${count} of 6 flowers`}
         >
           <defs>
-            <linearGradient id="petalStamped" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="58%" stopColor="#F5E3D2" />
-              <stop offset="100%" stopColor="#E1BC9C" />
+            <linearGradient id="kraftBack" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#DEC7AB" />
+              <stop offset="100%" stopColor="#C1A17E" />
             </linearGradient>
-            <linearGradient id="petalMilestone" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="58%" stopColor="#EAF2E2" />
-              <stop offset="100%" stopColor="#C4D6B4" />
+            <linearGradient id="kraftFront" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#EBD9C1" />
+              <stop offset="60%" stopColor="#D6BA99" />
+              <stop offset="100%" stopColor="#BC9A76" />
             </linearGradient>
-            <radialGradient id="centerBloom" cx="42%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#FFF0BA" />
+            <linearGradient id="flowerStamped" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="60%" stopColor="#F6E5D6" />
+              <stop offset="100%" stopColor="#E4C1A3" />
+            </linearGradient>
+            <linearGradient id="flowerMilestone" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="60%" stopColor="#ECF3E5" />
+              <stop offset="100%" stopColor="#C6D7B7" />
+            </linearGradient>
+            <linearGradient id="heroPetal" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFDF7" />
+              <stop offset="65%" stopColor="#FBECC8" />
+              <stop offset="100%" stopColor="#E9C375" />
+            </linearGradient>
+            <radialGradient id="centerGold" cx="40%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#FFF3C4" />
               <stop offset="55%" stopColor="#E6B04F" />
               <stop offset="100%" stopColor="#C28124" />
             </radialGradient>
             <filter id="softDrop" x="-15%" y="-15%" width="130%" height="130%">
-              <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#3F3028" floodOpacity="0.13" />
+              <feDropShadow dx="0" dy="2.5" stdDeviation="2.5" floodColor="#3F3028" floodOpacity="0.14" />
             </filter>
           </defs>
 
-          {/* Subtle botanical frame ring */}
+          {/* Soft circular halo behind bouquet */}
           <circle
-            cx="170"
-            cy="154"
-            r="125"
+            cx="180"
+            cy="150"
+            r="130"
             fill="none"
             stroke="#D4C1A8"
             strokeWidth="1"
             strokeDasharray="4 6"
-            opacity="0.7"
+            opacity="0.65"
           />
 
-          {/* Decorative Sepals between Petals */}
-          {[36, 108, 180, 252, 324].map((deg) => (
+          {/* Kraft Paper Wrapper (Back Fan) */}
+          <path
+            d="M180 340 L68 172 Q96 122 180 108 Q264 122 292 172 Z"
+            fill="url(#kraftBack)"
+            stroke="#A58565"
+            strokeWidth="1.6"
+            filter="url(#softDrop)"
+          />
+          {/* Inner Cream Tissue Lining */}
+          <path
+            d="M180 315 L84 174 Q112 132 180 120 Q248 132 276 174 Z"
+            fill="#F9F4EA"
+            stroke="#DCCCB6"
+            strokeWidth="1.2"
+          />
+
+          {/* Eucalyptus / Filler Foliage */}
+          <g opacity={count >= 1 ? 0.92 : 0.65}>
+            <path d="M98 182 C76 164, 70 142, 82 126 C98 138, 102 162, 98 182 Z" fill="#6D825E" stroke="#4D5F42" strokeWidth="1.2" />
+            <path d="M262 182 C284 164, 290 142, 278 126 C262 138, 258 162, 262 182 Z" fill="#6D825E" stroke="#4D5F42" strokeWidth="1.2" />
+            <path d="M124 148 C102 128, 96 102, 108 86 C122 102, 126 126, 124 148 Z" fill="#7D936E" stroke="#4D5F42" strokeWidth="1.1" />
+            <path d="M236 148 C258 128, 264 102, 252 86 C238 102, 234 126, 236 148 Z" fill="#7D936E" stroke="#4D5F42" strokeWidth="1.1" />
+            {/* Tiny baby's breath filler buds */}
+            {[
+              [92, 114],
+              [154, 62],
+              [206, 62],
+              [268, 114],
+            ].map(([bx, by], i) => (
+              <circle key={i} cx={bx} cy={by} r="3.2" fill="#FFFFFF" stroke="#CBB8A1" strokeWidth="1" />
+            ))}
+          </g>
+
+          {/* 6 Flower Stems (drawn before front kraft wrap) */}
+          {BOUQUET_FLOWERS.map((f, idx) => (
             <path
-              key={deg}
-              d="M0 -34 C-9 -44, -8 -58, 0 -64 C8 -58, 9 -44, 0 -34 Z"
-              fill="#8DA07D"
-              opacity={count >= 1 ? 0.55 : 0.28}
-              transform={`translate(170, 154) rotate(${deg})`}
+              key={f.id}
+              d={f.stemPath}
+              stroke={idx < count ? '#617454' : '#C9C0B1'}
+              strokeWidth="4"
+              strokeLinecap="round"
+              fill="none"
+            />
+          ))}
+          <path
+            d={HERO_FLOWER.stemPath}
+            stroke={isFullBloom ? '#536746' : '#C9C0B1'}
+            strokeWidth="4.6"
+            strokeLinecap="round"
+            fill="none"
+          />
+
+          {/* Flowers 1 to 5 (Outer Arc) */}
+          {BOUQUET_FLOWERS.map((flower, idx) => (
+            <MiniBloom
+              key={flower.id}
+              flower={flower}
+              stamped={idx < count}
+              isNext={idx === count}
+              isSelected={selectedSlot === idx}
+              isJustStamped={justStampedIndex === idx}
+              onSelect={setSelectedSlot}
             />
           ))}
 
-          {/* Fuzzy Wire Stem & Leaves */}
-          <path
-            d="M170 188 C170 235, 168 275, 170 314"
-            stroke="#617454"
-            strokeWidth="6.8"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <path
-            d="M170 188 C170 235, 168 275, 170 314"
-            stroke="#7F9370"
-            strokeWidth="2.4"
-            strokeDasharray="3 4"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <path
-            d="M169 270 C141 267, 120 249, 117 231 C141 230, 161 247, 169 270 Z"
-            fill="#617454"
-            stroke="#4C5D41"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M165 266 C148 257, 134 246, 123 235"
-            stroke="#BCCBB0"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <path
-            d="M170 253 C198 249, 218 232, 222 214 C199 213, 179 230, 170 253 Z"
-            fill="#738765"
-            stroke="#4C5D41"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M174 249 C191 240, 205 229, 216 218"
-            stroke="#CBD8C0"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            fill="none"
-          />
-
-          {/* 5 Outer Petals (Stamps 1 to 5) */}
-          {PETAL_ANGLES.map((angle, idx) => {
-            const stamped = idx < count;
-            const isNext = idx === count;
-            const isSelected = selectedSlot === idx;
-            const isJustStamped = justStampedIndex === idx;
-            const isMilestone3 = idx === 2;
-
-            const fill = stamped
-              ? isMilestone3
-                ? 'url(#petalMilestone)'
-                : 'url(#petalStamped)'
-              : '#FCF9F3';
-
-            const stroke = isSelected
-              ? '#3F3028'
-              : stamped
-                ? isMilestone3
-                  ? '#586B4C'
-                  : '#9A7E63'
-                : isNext
-                  ? '#876D54'
-                  : '#CBB8A1';
-
-            return (
-              <g
-                key={idx}
-                transform={`translate(170, 154) rotate(${angle})`}
-                onClick={() => stamped && setSelectedSlot(idx)}
-                style={{ cursor: stamped ? 'pointer' : 'default' }}
-                className={`${isNext ? 'petal-next-pulse' : ''} ${isJustStamped ? 'bloom-pop' : ''}`}
-              >
-                <path
-                  d="M0 -24 C-39 -46, -45 -114, 0 -136 C45 -114, 39 -46, 0 -24 Z"
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth={isSelected ? '2.8' : stamped ? '2.2' : isNext ? '2' : '1.5'}
-                  strokeDasharray={stamped ? 'none' : isNext ? '5 4' : '3 4'}
-                  filter={stamped ? 'url(#softDrop)' : undefined}
-                />
-
-                {/* Fuzzy-wire inner rib */}
-                <path
-                  d="M0 -42 C-17 -62, -17 -99, 0 -118 C17 -99, 17 -62, 0 -42 Z"
-                  fill="none"
-                  stroke={stamped ? (isMilestone3 ? '#617454' : '#C19670') : '#E1D5C3'}
-                  strokeWidth="1.2"
-                  strokeDasharray="3 3"
-                  opacity={stamped ? 0.78 : 0.85}
-                />
-
-                {/* Upright Badge Inside Petal */}
-                <g transform={`translate(0, -85) rotate(${-angle})`}>
-                  {stamped ? (
-                    <>
-                      <circle cx="0" cy="0" r="14.5" fill={isMilestone3 ? '#617454' : '#8A7058'} />
-                      <path
-                        d="M-5.5 0.5 L-1.5 4.5 L6 -4"
-                        fill="none"
-                        stroke="#FCF9F3"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="13.5"
-                        fill={isMilestone3 ? '#EEF3E9' : '#F4EDE1'}
-                        stroke={isMilestone3 ? '#8DA07D' : '#D4C1A8'}
-                        strokeWidth="1.3"
-                      />
-                      <text
-                        x="0"
-                        y="4.5"
-                        textAnchor="middle"
-                        fontSize="12"
-                        fontWeight="700"
-                        fill={isMilestone3 ? '#506244' : '#8A7058'}
-                      >
-                        {idx + 1}
-                      </text>
-                      {isMilestone3 && (
-                        <text
-                          x="0"
-                          y="23"
-                          textAnchor="middle"
-                          fontSize="7.4"
-                          fontWeight="800"
-                          fill="#506244"
-                          letterSpacing="0.06em"
-                        >
-                          PERK
-                        </text>
-                      )}
-                    </>
-                  )}
-                </g>
-              </g>
-            );
-          })}
-
-          {/* 6th Stamp: Center Bloom */}
+          {/* Flower #6: Hero Center Bloom (Reward) */}
           <g
-            transform="translate(170, 154)"
+            transform={`translate(${HERO_FLOWER.x}, ${HERO_FLOWER.y})`}
             onClick={() => isFullBloom && setSelectedSlot(5)}
             style={{ cursor: isFullBloom ? 'pointer' : 'default' }}
             className={`${count === 5 ? 'petal-next-pulse' : ''} ${justStampedIndex === 5 ? 'bloom-pop' : ''}`}
           >
-            {/* Outer Fuzzy Halo */}
+            {/* Outer soft halo */}
             <circle
               cx="0"
               cy="0"
-              r="42"
-              fill={isFullBloom ? '#FBF1D9' : '#FCF9F3'}
-              stroke={isFullBloom ? '#D79734' : count === 5 ? '#D79734' : '#CBB8A1'}
-              strokeWidth={isFullBloom ? '2.6' : '1.8'}
-              strokeDasharray={isFullBloom ? 'none' : '4 3'}
-              filter="url(#softDrop)"
+              r="38"
+              fill={isFullBloom ? 'rgba(253, 243, 220, 0.7)' : 'none'}
+              stroke={isFullBloom ? '#D79734' : 'none'}
+              strokeWidth="1.2"
+              strokeDasharray="3 3"
             />
 
+            {/* 6 Lush Hero Petals */}
+            {[0, 60, 120, 180, 240, 300].map((deg) => (
+              <g key={deg} transform={`rotate(${deg})`}>
+                <ellipse
+                  cx="0"
+                  cy="-20"
+                  rx="11.5"
+                  ry="16.5"
+                  fill={isFullBloom ? 'url(#heroPetal)' : '#FCF9F3'}
+                  stroke={
+                    selectedSlot === 5
+                      ? '#3F3028'
+                      : isFullBloom
+                        ? '#C88B2B'
+                        : count === 5
+                          ? '#D79734'
+                          : '#CBB8A1'
+                  }
+                  strokeWidth={isFullBloom ? '1.9' : count === 5 ? '1.8' : '1.35'}
+                  strokeDasharray={isFullBloom ? 'none' : count === 5 ? '4 3' : '2.5 3'}
+                  filter={isFullBloom ? 'url(#softDrop)' : undefined}
+                />
+              </g>
+            ))}
+
+            {/* Center Gold Core */}
             <circle
               cx="0"
               cy="0"
-              r="34"
-              fill={isFullBloom ? 'url(#centerBloom)' : '#F5EFE3'}
-              stroke={isFullBloom ? '#B2721D' : '#D4C1A8'}
-              strokeWidth="1.6"
+              r="18"
+              fill={isFullBloom ? 'url(#centerGold)' : '#F5EFE3'}
+              stroke={isFullBloom ? '#9E6418' : count === 5 ? '#D79734' : '#D4C1A8'}
+              strokeWidth="1.7"
             />
 
             {isFullBloom ? (
               <>
-                {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-                  <circle
-                    key={a}
-                    cx={Math.cos((a * Math.PI) / 180) * 24}
-                    cy={Math.sin((a * Math.PI) / 180) * 24}
-                    r="2"
-                    fill="#FFF7DC"
-                    opacity="0.92"
-                  />
-                ))}
-                <text x="0" y="-2" textAnchor="middle" fontSize="13.5" fontWeight="800" fill="#3F3028">
+                <text x="0" y="-1" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#3F3028">
                   6 / 6
                 </text>
-                <text
-                  x="0"
-                  y="11.5"
-                  textAnchor="middle"
-                  fontSize="7.8"
-                  fontWeight="800"
-                  fill="#3F3028"
-                  letterSpacing="0.08em"
-                >
-                  BLOOMED!
+                <text x="0" y="8.5" textAnchor="middle" fontSize="5.8" fontWeight="800" fill="#3F3028" letterSpacing="0.06em">
+                  REWARD
                 </text>
               </>
             ) : (
               <>
                 <text
                   x="0"
-                  y="-4"
+                  y="1"
                   textAnchor="middle"
-                  fontSize="15"
+                  fontSize="12"
                   fontWeight="800"
                   fill={count === 5 ? '#B2721D' : '#8A7058'}
                 >
@@ -450,33 +476,75 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
                   x="0"
                   y="10"
                   textAnchor="middle"
-                  fontSize="7.1"
-                  fontWeight="700"
+                  fontSize="5.5"
+                  fontWeight="800"
                   fill={count === 5 ? '#B2721D' : '#8A7058'}
-                  letterSpacing="0.06em"
+                  letterSpacing="0.05em"
                 >
-                  {count === 5 ? 'NEXT: REWARD' : 'CENTER REWARD'}
+                  {count === 5 ? 'NEXT!' : 'REWARD'}
                 </text>
               </>
             )}
           </g>
 
-          {/* Celebratory sparkles around Full Bloom */}
+          {/* Front Kraft Paper Cone Wrap */}
+          <path
+            d="M180 342 L92 198 Q140 226 180 214 Q220 226 268 198 Z"
+            fill="url(#kraftFront)"
+            stroke="#9E7E5D"
+            strokeWidth="1.6"
+            filter="url(#softDrop)"
+          />
+          {/* Overlap kraft fold line */}
+          <path d="M180 342 L134 218" stroke="#B69470" strokeWidth="1.2" opacity="0.7" />
+          <path d="M180 342 L226 218" stroke="#B69470" strokeWidth="1.2" opacity="0.7" />
+
+          {/* Sage Ribbon Band & Bow */}
+          <path d="M132 246 Q180 258 228 246 L223 260 Q180 272 137 260 Z" fill="#617454" stroke="#47583C" strokeWidth="1.3" />
+          {/* Left Bow Loop */}
+          <path
+            d="M180 254 C156 238, 140 248, 148 263 C156 271, 172 262, 180 254 Z"
+            fill="#738865"
+            stroke="#47583C"
+            strokeWidth="1.3"
+          />
+          {/* Right Bow Loop */}
+          <path
+            d="M180 254 C204 238, 220 248, 212 263 C204 271, 188 262, 180 254 Z"
+            fill="#738865"
+            stroke="#47583C"
+            strokeWidth="1.3"
+          />
+          {/* Ribbon Tails */}
+          <path d="M175 258 L156 294 L167 291 L178 262 Z" fill="#617454" stroke="#47583C" strokeWidth="1.1" />
+          <path d="M185 258 L204 294 L193 291 L182 262 Z" fill="#617454" stroke="#47583C" strokeWidth="1.1" />
+          {/* Bow Knot */}
+          <circle cx="180" cy="254" r="6" fill="#546648" stroke="#3F4E35" strokeWidth="1.3" />
+
+          {/* Mini J&Y Kraft Gift Tag */}
+          <g transform="translate(194, 270) rotate(12)">
+            <rect x="0" y="0" width="28" height="17" rx="4" fill="#FCF9F3" stroke="#A58565" strokeWidth="1.1" />
+            <text x="14" y="11" textAnchor="middle" fontSize="7.2" fontWeight="700" fill="#43342C">
+              J&amp;Y
+            </text>
+          </g>
+
+          {/* Celebratory sparkles when bouquet is 6/6 */}
           {isFullBloom && (
-            <g className="float-sparkle" fill="#D79734" opacity="0.9">
-              <path d="M52 56 L55 48 L58 56 L66 59 L58 62 L55 70 L52 62 L44 59 Z" />
-              <path d="M284 68 L286 62 L288 68 L294 70 L288 72 L286 78 L284 72 L278 70 Z" />
-              <path d="M274 226 L276 221 L278 226 L283 228 L278 230 L276 235 L274 230 L269 228 Z" />
+            <g className="float-sparkle" fill="#D79734" opacity="0.92">
+              <path d="M48 64 L51 56 L54 64 L62 67 L54 70 L51 78 L48 70 L40 67 Z" />
+              <path d="M308 72 L310 66 L312 72 L318 74 L312 76 L310 82 L308 76 L302 74 Z" />
+              <path d="M302 220 L304 215 L306 220 L311 222 L306 224 L304 229 L302 224 L297 222 Z" />
             </g>
           )}
         </svg>
 
         {/* Active Stamp Detail Pill + History Toggle */}
         {activeDetails && (
-          <div style={{ marginTop: '8px' }}>
+          <div style={{ marginTop: '6px' }}>
             <div
               style={{
-                background: 'rgba(255, 255, 255, 0.82)',
+                background: 'rgba(255, 255, 255, 0.85)',
                 border: '1px solid var(--kraft-border)',
                 borderRadius: '13px',
                 padding: '9px 12px',
@@ -491,7 +559,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
             >
               <span>
                 <strong style={{ color: 'var(--espresso)' }}>
-                  {activeDetails.index === 5 ? 'Center Bloom #6' : `Petal #${activeDetails.index + 1}`}
+                  {activeDetails.index === 5 ? 'Center Flower #6' : `Flower #${activeDetails.index + 1}`}
                 </strong>{' '}
                 — {activeDetails.note || 'Bouquet Order'}
               </span>
@@ -520,7 +588,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
                 }}
               >
                 {showHistory ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                {showHistory ? 'Hide all stamped orders' : `View all ${count} stamped orders`}
+                {showHistory ? 'Hide all stamped orders' : `View all ${count} stamped flowers`}
               </button>
             )}
 
@@ -542,7 +610,8 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
                     }}
                   >
                     <span>
-                      <strong>{idx === 5 ? 'Center #6' : `Petal #${idx + 1}`}</strong> • {st.note || 'Bouquet Order'}
+                      <strong>{idx === 5 ? 'Center Flower #6' : `Flower #${idx + 1}`}</strong> •{' '}
+                      {st.note || 'Bouquet Order'}
                     </span>
                     <span style={{ color: 'var(--cocoa)' }}>{formatDate(st.stampedAt)}</span>
                   </div>
@@ -567,7 +636,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#784C0C', fontWeight: 700 }}>
             <Gift size={18} />
-            <span>Congratulations! Reward Unlocked</span>
+            <span>Bouquet Complete! Reward Unlocked</span>
           </div>
           <p style={{ margin: '6px 0 11px', fontSize: '0.93rem', color: '#4A3410', fontWeight: 700 }}>
             {settings.final6Reward}
@@ -628,7 +697,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
               color: 'var(--sage)',
             }}
           >
-            3rd Petal Milestone {hasMilestone3 ? '• Unlocked' : ''}
+            3rd Flower Milestone {hasMilestone3 ? '• Unlocked' : ''}
           </div>
           <div style={{ fontSize: '0.86rem', fontWeight: 600, marginTop: '3px', color: 'var(--espresso)' }}>
             {settings.milestone3Reward}
@@ -652,7 +721,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
               color: '#9D6A1A',
             }}
           >
-            6th Center Bloom {isFullBloom ? '• Ready!' : ''}
+            6th Center Flower {isFullBloom ? '• Ready!' : ''}
           </div>
           <div style={{ fontSize: '0.86rem', fontWeight: 600, marginTop: '3px', color: 'var(--espresso)' }}>
             {settings.final6Reward}
@@ -678,7 +747,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
         <span>{settings.minSpendNote}</span>
         {customer.completedFlowers > 0 && (
           <span style={{ fontWeight: 700, color: 'var(--sage)' }}>
-            Completed Cards: {customer.completedFlowers}
+            Completed Bouquets: {customer.completedFlowers}
           </span>
         )}
       </div>

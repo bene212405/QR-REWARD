@@ -25,7 +25,7 @@ export default function App() {
     subTagline: 'Handcrafted Happiness in Every Twist',
     milestone3Reward: 'Free Personalized Message Card or Ribbon Upgrade',
     final6Reward: '20% OFF Your Next Bouquet or Free Mini Fuzzy Stem',
-    minSpendNote: '1 petal stamp per bouquet order (min. ₱350)',
+    minSpendNote: '1 flower stamp per bouquet order (min. ₱350)',
     messengerUrl: 'https://m.me/',
   });
 
@@ -154,8 +154,8 @@ export default function App() {
       setJustStampedIndex(data.claimedStampNumber - 1);
       setClaimSuccessMsg(
         data.claimedStampNumber === 6
-          ? 'Center Bloom #6 unlocked! Your full flower reward is ready!'
-          : `Petal #${data.claimedStampNumber} added to your flower card!`
+          ? 'Center Flower #6 bloomed! Your full bouquet reward is ready!'
+          : `Flower #${data.claimedStampNumber} added to your bouquet card!`
       );
       setClaimCode('');
       setClaimInfo(null);
@@ -308,7 +308,7 @@ export default function App() {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.96rem' }}>
                 <QrCode size={18} color={claimError ? 'var(--danger)' : 'var(--sage)'} />
-                {claimError ? 'Claim QR Notice' : `1 Flower Petal Ready to Claim (${claimCode})`}
+                {claimError ? 'Claim QR Notice' : `1 Bouquet Flower Ready to Claim (${claimCode})`}
               </div>
               {claimError ? (
                 <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: 'var(--danger)' }}>{claimError}</p>
@@ -316,8 +316,8 @@ export default function App() {
                 <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: 'var(--espresso)' }}>
                   Order: <strong>{claimInfo?.orderNote || 'Bouquet Order'}</strong>.{' '}
                   {showQuickOneTapClaim
-                    ? 'Tap the button below to add this petal to your card!'
-                    : 'Enter your mobile number below to stamp your flower.'}
+                    ? 'Tap the button below to add this flower to your bouquet card!'
+                    : 'Enter your mobile number below to stamp your bouquet.'}
                 </p>
               )}
             </div>
@@ -403,8 +403,8 @@ export default function App() {
                 {submitting
                   ? 'Stamping...'
                   : savedProfile.stamps.length === 5
-                    ? 'Bloom Center Stamp #6 & Unlock Reward!'
-                    : `Add Petal #${savedProfile.stamps.length + 1} to My Flower`}
+                    ? 'Bloom Center Flower #6 & Unlock Reward!'
+                    : `Add Flower #${savedProfile.stamps.length + 1} to My Bouquet`}
               </button>
 
               <button
@@ -433,16 +433,16 @@ export default function App() {
                 <h2 className="font-serif-brand" style={{ margin: '0 0 4px', fontSize: '1.65rem' }}>
                   {claimCode && claimInfo?.status === 'active'
                     ? needsRegistration
-                      ? 'Create Your Card & Claim Petal'
-                      : 'Claim Your Flower Petal'
+                      ? 'Create Your Bouquet & Claim Flower'
+                      : 'Claim Your Bouquet Flower'
                     : needsRegistration
-                      ? 'Create Your Flower Loyalty Card'
+                      ? 'Create Your Bouquet Loyalty Card'
                       : 'Open Your Loyalty Card'}
                 </h2>
                 <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: 'var(--cocoa)' }}>
                   {needsRegistration
-                    ? "Welcome! Enter your details once to start collecting your 6 flower stamps."
-                    : 'Enter your mobile number to view your petals or claim an order stamp.'}
+                    ? "Welcome! Enter your details once to start collecting your 6 bouquet flowers."
+                    : 'Enter your mobile number to view your bouquet or claim an order stamp.'}
                 </p>
 
                 <form onSubmit={handleLookupOrClaim} style={{ display: 'grid', gap: '12px' }}>
@@ -509,10 +509,10 @@ export default function App() {
                     {submitting
                       ? 'Please wait...'
                       : claimCode && claimInfo?.status === 'active'
-                        ? 'Claim Petal Stamp'
+                        ? 'Claim Flower Stamp'
                         : needsRegistration
-                          ? 'Create My Flower Card'
-                          : 'View My Flower Card'}
+                          ? 'Create My Bouquet Card'
+                          : 'View My Bouquet Card'}
                   </button>
                 </form>
 

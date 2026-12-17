@@ -160,7 +160,7 @@ export function AdminPanel({ onSettingsUpdated }) {
     });
     if (res.ok) {
       setManualNoteByPhone((prev) => ({ ...prev, [phone]: '' }));
-      showToast('Added +1 flower petal stamp!');
+      showToast('Added +1 flower stamp!');
       fetchOverview(adminPin);
     } else {
       const err = await res.json();
@@ -173,7 +173,7 @@ export function AdminPanel({ onSettingsUpdated }) {
       method: 'POST',
       headers: { 'x-admin-pin': adminPin },
     });
-    showToast('Removed last petal stamp.');
+    showToast('Removed last flower stamp.');
     fetchOverview(adminPin);
   };
 
@@ -285,7 +285,7 @@ export function AdminPanel({ onSettingsUpdated }) {
 
   const claimUrl = selectedCode ? `${originUrl}/?claim=${encodeURIComponent(selectedCode.code)}` : '';
   const messengerMsg = selectedCode
-    ? `Thank you for ordering from ${overview.settings.shopName}! 🌸\n\nCollect your Flower Petal Stamp here (no app needed!):\n${claimUrl}\n\nClaim Code: ${selectedCode.code}\nCollect 5 petals + the 6th center bloom to unlock: ${overview.settings.final6Reward}`
+    ? `Thank you for ordering from ${overview.settings.shopName}! 💐\n\nCollect your Bouquet Flower Stamp here (no app needed!):\n${claimUrl}\n\nClaim Code: ${selectedCode.code}\nCollect 5 flowers + the 6th center bloom to unlock: ${overview.settings.final6Reward}`
     : '';
 
   return (
@@ -363,8 +363,8 @@ export function AdminPanel({ onSettingsUpdated }) {
         {[
           { label: 'Customers', value: overview.stats.totalCustomers },
           { label: 'Active Claim QRs', value: overview.stats.activeCodes },
-          { label: 'Petals Stamped', value: overview.stats.totalStampsGiven },
-          { label: 'Full Blooms (6/6)', value: overview.stats.completedBlooms },
+          { label: 'Flowers Stamped', value: overview.stats.totalStampsGiven },
+          { label: 'Full Bouquets (6/6)', value: overview.stats.completedBlooms },
         ].map((stat) => (
           <div
             key={stat.label}
@@ -413,7 +413,7 @@ export function AdminPanel({ onSettingsUpdated }) {
               Create One-Time Delivery Claim QR
             </h3>
             <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: 'var(--cocoa)' }}>
-              Generate a unique single-use QR / link per bouquet delivery so customers can claim 1 petal without cheating.
+              Generate a unique single-use QR / link per bouquet delivery so customers can claim 1 flower without cheating.
             </p>
             <form onSubmit={handleGenerateCode} style={{ display: 'grid', gap: '10px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
@@ -471,7 +471,7 @@ export function AdminPanel({ onSettingsUpdated }) {
                   Thank You for Your Order!
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: '0.83rem', color: 'var(--cocoa)' }}>
-                  Scan this QR code to add <strong>1 Flower Petal Stamp</strong> to your digital loyalty card.
+                  Scan this QR code to add <strong>1 Bouquet Flower Stamp</strong> to your digital loyalty card.
                 </p>
 
                 {selectedQrUrl && (
@@ -505,7 +505,7 @@ export function AdminPanel({ onSettingsUpdated }) {
                     color: 'var(--cocoa)',
                   }}
                 >
-                  Collect 5 petals + 6th center bloom for: <strong>{overview.settings.final6Reward}</strong>
+                  Collect 5 flowers + 6th center bloom for: <strong>{overview.settings.final6Reward}</strong>
                 </div>
               </div>
 
@@ -755,7 +755,7 @@ export function AdminPanel({ onSettingsUpdated }) {
                           onClick={() => handleManualStamp(c.phone)}
                         >
                           <Plus size={14} />
-                          +1 Petal Stamp
+                          +1 Flower Stamp
                         </button>
                       </>
                     ) : (
@@ -847,7 +847,7 @@ export function AdminPanel({ onSettingsUpdated }) {
             </h3>
             <form onSubmit={handleSaveSettings} style={{ display: 'grid', gap: '12px' }}>
               <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                3rd Petal Mini-Perk
+                3rd Flower Mini-Perk
                 <input
                   className="input-field"
                   style={{ marginTop: '4px' }}
