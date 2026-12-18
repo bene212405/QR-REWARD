@@ -207,6 +207,9 @@ app.post(
     });
     customer.lastExpiredNotice = null;
 
+    if (customer.stamps.length >= 3 && !customer.miniRewardVoucher && !customer.miniRewardClaimed) {
+      customer.miniRewardVoucher = generateCode('MINI');
+    }
     if (customer.stamps.length === 6 && !customer.rewardVoucher) {
       customer.rewardVoucher = generateCode('BLOOM');
       customer.rewardEarnedAt = new Date().toISOString();
@@ -407,6 +410,12 @@ app.post(
     });
     customer.lastExpiredNotice = null;
 
+    if (customer.stamps.length >= 3 && !customer.miniRewardVoucher && !customer.miniRewardClaimed) {
+      customer.miniRewardVoucher = generateCode('MINI');
+    }
+    if (customer.stamps.length >= 3 && !customer.miniRewardVoucher && !customer.miniRewardClaimed) {
+      customer.miniRewardVoucher = generateCode('MINI');
+    }
     if (customer.stamps.length === 6 && !customer.rewardVoucher) {
       customer.rewardVoucher = generateCode('BLOOM');
       customer.rewardEarnedAt = new Date().toISOString();
@@ -436,6 +445,11 @@ app.post(
     }
     if (customer.stamps.length > 0) {
       const removed = customer.stamps.pop();
+      if (customer.stamps.length < 3) {
+        customer.miniRewardClaimed = false;
+        customer.miniRewardClaimedAt = null;
+        customer.miniRewardVoucher = null;
+      }
       if (customer.stamps.length < 6) {
         customer.rewardVoucher = null;
         customer.rewardEarnedAt = null;
@@ -450,6 +464,40 @@ app.post(
       });
       await writeDb(db);
     }
+    res.json({ customer });
+  })
+);
+
+app.post(
+  '/api/admin/customers/:phone/claim-mini',
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const phone = normalizePhone(req.params.phone);
+    const db = await readDb();
+    const customer = db.customers.find((c) => c.phone === phone);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+    if (customer.stamps.length < 3) {
+      return res.status(400).json({ error: 'Customer has not reached 3 stamps yet.' });
+    }
+    if (customer.miniRewardClaimed) {
+      return res.status(409).json({ error: '3rd purchase mini-freebie is already claimed on this card.' });
+    }
+
+    const miniVoucher = customer.miniRewardVoucher || generateCode('MINI');
+    customer.miniRewardVoucher = miniVoucher;
+    customer.miniRewardClaimed = true;
+    customer.miniRewardClaimedAt = new Date().toISOString();
+
+    recordAudit(db, {
+      action: 'MINI_REWARD_CLAIMED',
+      actor: 'admin',
+      target: customer.phone,
+      details: `${customer.name} (${customer.phone}) claimed 3rd-purchase mini-freebie "${db.settings.milestone3Reward}" (Code: ${miniVoucher}).`,
+    });
+
+    await writeDb(db);
     res.json({ customer });
   })
 );
@@ -482,6 +530,9 @@ app.post(
     customer.rewardExpiresAt = null;
     customer.cardExpiresAt = null;
     customer.lastExpiredNotice = null;
+    customer.miniRewardClaimed = false;
+    customer.miniRewardClaimedAt = null;
+    customer.miniRewardVoucher = null;
 
     recordAudit(db, {
       action: 'REWARD_REDEEMED',

@@ -321,6 +321,17 @@ export function syncCustomerValidity(customer, settings, now = new Date(), dbFor
   const rewardDays = Number(settings?.rewardValidityDays ?? 90);
   const stamps = customer.stamps || [];
 
+  if (stamps.length >= 3 && !customer.miniRewardVoucher && !customer.miniRewardClaimed) {
+    customer.miniRewardVoucher = generateCode('MINI');
+    changed = true;
+  }
+  if (stamps.length < 3 && (customer.miniRewardClaimed || customer.miniRewardClaimedAt || customer.miniRewardVoucher)) {
+    customer.miniRewardClaimed = false;
+    customer.miniRewardClaimedAt = null;
+    customer.miniRewardVoucher = null;
+    changed = true;
+  }
+
   if (stamps.length >= 6) {
     if (customer.cardExpiresAt) {
       customer.cardExpiresAt = null;
@@ -356,6 +367,9 @@ export function syncCustomerValidity(customer, settings, now = new Date(), dbFor
         customer.rewardVoucher = null;
         customer.rewardEarnedAt = null;
         customer.rewardExpiresAt = null;
+        customer.miniRewardClaimed = false;
+        customer.miniRewardClaimedAt = null;
+        customer.miniRewardVoucher = null;
         changed = true;
       }
     } else if (customer.rewardExpiresAt) {
@@ -392,6 +406,9 @@ export function syncCustomerValidity(customer, settings, now = new Date(), dbFor
         customer.stamps = [];
         customer.cardExpiresAt = null;
         customer.rewardVoucher = null;
+        customer.miniRewardClaimed = false;
+        customer.miniRewardClaimedAt = null;
+        customer.miniRewardVoucher = null;
         changed = true;
       }
     } else if (customer.cardExpiresAt) {

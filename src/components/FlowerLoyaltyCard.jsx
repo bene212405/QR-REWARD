@@ -244,7 +244,8 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
   };
 
   const copyMiniPerkMessage = async () => {
-    const text = `Hi ${settings.shopName}! I reached my 3rd Flower Milestone! 🌸\nName: ${customer.name}\nMobile: ${customer.phone}\nMilestone Reward: ${settings.milestone3Reward}`;
+    const codeLine = customer?.miniRewardVoucher ? `\nMini Code: ${customer.miniRewardVoucher}` : '';
+    const text = `Hi ${settings.shopName}! I reached my 3rd Flower Milestone! 🌸\nName: ${customer.name}\nMobile: ${customer.phone}${codeLine}\nMilestone Reward: ${settings.milestone3Reward}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedMini(true);
@@ -909,40 +910,71 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
 
       {/* 3rd Purchase Milestone Banner */}
       {hasMilestone3 && !isFullBloom && (
-        <div
-          className="bloom-pop"
-          style={{
-            background: 'linear-gradient(135deg, #EDF3E8 0%, #DCE7D3 100%)',
-            border: '1.5px solid #8DA37D',
-            borderRadius: '18px',
-            padding: '14px 16px',
-            marginBottom: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#3F5234', fontWeight: 700, fontSize: '0.86rem' }}>
-              <Gift size={16} />
-              <span>3rd Purchase Milestone Unlocked!</span>
+        customer.miniRewardClaimed ? (
+          <div
+            style={{
+              background: '#F4F7F1',
+              border: '1px solid #B8C9AC',
+              borderRadius: '18px',
+              padding: '12px 16px',
+              marginBottom: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#3F5234', fontWeight: 700, fontSize: '0.86rem' }}>
+              <Check size={16} />
+              <span>3rd Purchase Mini-Freebie Claimed</span>
             </div>
-            <div style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--espresso)', marginTop: '3px' }}>
+            <div style={{ fontSize: '0.76rem', color: 'var(--cocoa)', fontWeight: 600 }}>
               {settings.milestone3Reward}
+              {customer.miniRewardClaimedAt ? ` • ${formatDate(customer.miniRewardClaimedAt)}` : ''}
             </div>
           </div>
-          <button
-            type="button"
-            className="btn-sage"
-            onClick={copyMiniPerkMessage}
-            style={{ padding: '8px 13px', fontSize: '0.8rem' }}
+        ) : (
+          <div
+            className="bloom-pop"
+            style={{
+              background: 'linear-gradient(135deg, #EDF3E8 0%, #DCE7D3 100%)',
+              border: '1.5px solid #8DA37D',
+              borderRadius: '18px',
+              padding: '14px 16px',
+              marginBottom: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+            }}
           >
-            {copiedMini ? <Check size={14} /> : <Copy size={14} />}
-            {copiedMini ? 'Copied for Chat!' : 'Claim Mini Freebie'}
-          </button>
-        </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#3F5234', fontWeight: 700, fontSize: '0.86rem' }}>
+                <Gift size={16} />
+                <span>3rd Purchase Milestone Unlocked!</span>
+              </div>
+              <div style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--espresso)', marginTop: '3px' }}>
+                {settings.milestone3Reward}
+              </div>
+              {customer.miniRewardVoucher && (
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4B603E', marginTop: '2px' }}>
+                  Mini Code: {customer.miniRewardVoucher}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn-sage"
+              onClick={copyMiniPerkMessage}
+              style={{ padding: '8px 13px', fontSize: '0.8rem' }}
+            >
+              {copiedMini ? <Check size={14} /> : <Copy size={14} />}
+              {copiedMini ? 'Copied for Chat!' : 'Claim Mini Freebie'}
+            </button>
+          </div>
+        )
       )}
 
       {/* Completed 6/6 Reward Voucher */}
@@ -1027,7 +1059,7 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
               color: 'var(--sage)',
             }}
           >
-            3rd Flower Milestone {hasMilestone3 ? '• Unlocked' : ''}
+            3rd Flower Milestone {customer.miniRewardClaimed ? '• Claimed' : hasMilestone3 ? '• Unlocked' : ''}
           </div>
           <div style={{ fontSize: '0.86rem', fontWeight: 600, marginTop: '3px', color: 'var(--espresso)' }}>
             {settings.milestone3Reward}

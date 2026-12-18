@@ -61,6 +61,7 @@ const AUDIT_META = {
   QR_STAMP_CLAIMED: { label: 'QR Stamp Claimed', group: 'stamps', bg: '#E6EDE0', color: '#4B603E' },
   MANUAL_STAMP_ADDED: { label: 'Manual Stamp', group: 'stamps', bg: '#EDE4D3', color: '#5D483A' },
   STAMP_UNDONE: { label: 'Stamp Undone', group: 'stamps', bg: '#FDF1EF', color: '#9E3B31' },
+  MINI_REWARD_CLAIMED: { label: '3rd Mini Claimed', group: 'rewards', bg: '#E6EDE0', color: '#3F5234' },
   REWARD_REDEEMED: { label: 'Reward Redeemed', group: 'rewards', bg: '#FDF3DC', color: '#8F5D12' },
   QR_CODES_GENERATED: { label: 'QR Generated', group: 'codes', bg: '#EDE4D3', color: '#5D483A' },
   QR_CODE_DELETED: { label: 'QR Deleted', group: 'codes', bg: '#FDF1EF', color: '#9E3B31' },
@@ -436,6 +437,7 @@ export function AdminPanel({ onSettingsUpdated }) {
   };
 
   const handleManualStamp = async (phone) => {
+    const note = manualNoteByPhone[phone] || 'Online Bouquet Order';
     const res = await fetch(`/api/admin/customers/${encodeURIComponent(phone)}/stamp`, {
       method: 'POST',
       headers: {
@@ -451,6 +453,21 @@ export function AdminPanel({ onSettingsUpdated }) {
     } else {
       const err = await res.json();
       showToast(err.error || 'Could not add stamp.', 'err');
+    }
+  };
+
+  const handleClaimMini = async (customer) => {
+    if (!window.confirm(`Mark 3rd Purchase Mini-Freebie as claimed for ${customer.name}?`)) return;
+    const res = await fetch(`/api/admin/customers/${encodeURIComponent(customer.phone)}/claim-mini`, {
+      method: 'POST',
+      headers: { 'x-admin-pin': adminPin },
+    });
+    if (res.ok) {
+      showToast(`Marked 3rd mini-freebie claimed for ${customer.name}.`);
+      fetchOverview(adminPin);
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showToast(err.error || 'Could not mark mini-freebie claimed.', 'err');
     }
   };
 
@@ -1159,6 +1176,22 @@ export function AdminPanel({ onSettingsUpdated }) {
                           Voucher: {c.rewardVoucher}
                         </div>
                       )}
+                      {count >= 3 && (
+                        <div
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            color: c.miniRewardClaimed ? 'var(--sage)' : '#5D483A',
+                            marginTop: '3px',
+                          }}
+                        >
+                          {c.miniRewardClaimed
+                            ? `3rd Mini Claimed${c.miniRewardClaimedAt ? ` (${formatShortDate(c.miniRewardClaimedAt)})` : ''}`
+                            : c.miniRewardVoucher
+                              ? `3rd Mini Ready: ${c.miniRewardVoucher}`
+                              : '3rd Mini Ready'}
+                        </div>
+                      )}
                       {(c.rewardExpiresAt || c.cardExpiresAt) && (
                         <div style={{ fontSize: '0.71rem', color: 'var(--cocoa)', marginTop: '3px' }}>
                           {isFull && c.rewardExpiresAt
@@ -1212,6 +1245,40 @@ export function AdminPanel({ onSettingsUpdated }) {
                         <Gift size={15} />
                         Redeem 6/6 Reward & Start New Flower
                       </button>
+                    )}
+
+                    {count >= 3 && !c.miniRewardClaimed && (
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        style={{
+                          padding: '8px 12px',
+                          fontSize: '0.8rem',
+                          borderColor: '#8DA37D',
+                          color: '#3F5234',
+                          background: '#EDF3E8',
+                        }}
+                        onClick={() => handleClaimMini(c)}
+                      >
+                        <Gift size={13} />
+                        Mark Mini-Freebie Claimed
+                      </button>
+                    )}
+
+                    {count >= 3 && c.miniRewardClaimed && (
+                      <span
+                        className="pill-badge"
+                        style={{
+                          background: 'var(--sage-soft)',
+                          border: '1px solid #A6BA96',
+                          color: '#3F5234',
+                          fontSize: '0.74rem',
+                          padding: '6px 10px',
+                        }}
+                      >
+                        <Check size={12} />
+                        Mini-Freebie Claimed
+                      </span>
                     )}
 
                     {count > 0 && (
