@@ -17,10 +17,34 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+function formatValidityShort(days) {
+  const n = Number(days ?? 365);
+  if (n <= 0) return null;
+  if (n === 365) return '1 year';
+  if (n === 730) return '2 years';
+  if (n === 180) return '6 months';
+  if (n === 90) return '90 days';
+  return `${n} days`;
+}
+
+function formatShortDate(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleDateString('en-PH', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
 function LandscapeThankYouCard({ entry, qrDataUrl, settings, compact = false }) {
   const shopName = settings?.shopName || 'FuzzMade by JY';
   const qrSize = compact ? 74 : 92;
   const logoSize = compact ? 32 : 38;
+  const validityLabel = formatValidityShort(settings?.cardValidityDays ?? 365);
 
   return (
     <div className="thankyou-card-landscape">
@@ -100,6 +124,11 @@ function LandscapeThankYouCard({ entry, qrDataUrl, settings, compact = false }) 
           <div>
             6/6 Reward: <strong>{settings?.final6Reward}</strong>
           </div>
+          {validityLabel && (
+            <div style={{ marginTop: '1px', fontSize: compact ? '0.56rem' : '0.62rem', color: '#8A7058', fontWeight: 600 }}>
+              Card valid for {validityLabel}
+            </div>
+          )}
           {(() => {
             const customNote =
               entry.orderNote && entry.orderNote !== 'Online Bouquet Order' ? entry.orderNote : '';
@@ -1088,6 +1117,15 @@ export function AdminPanel({ onSettingsUpdated }) {
                           Voucher: {c.rewardVoucher}
                         </div>
                       )}
+                      {(c.rewardExpiresAt || c.cardExpiresAt) && (
+                        <div style={{ fontSize: '0.71rem', color: 'var(--cocoa)', marginTop: '3px' }}>
+                          {isFull && c.rewardExpiresAt
+                            ? `Reward valid until ${formatShortDate(c.rewardExpiresAt)}`
+                            : c.cardExpiresAt
+                              ? `Card valid until ${formatShortDate(c.cardExpiresAt)}`
+                              : ''}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1244,6 +1282,40 @@ export function AdminPanel({ onSettingsUpdated }) {
                   onChange={(e) => setSettingsForm({ ...settingsForm, minSpendNote: e.target.value })}
                 />
               </label>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                  Card Stamp Validity (per order)
+                  <select
+                    className="input-field"
+                    style={{ marginTop: '4px' }}
+                    value={Number(settingsForm.cardValidityDays ?? 365)}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, cardValidityDays: Number(e.target.value) })}
+                  >
+                    <option value={180}>6 Months (180 days)</option>
+                    <option value={365}>1 Year (365 days)</option>
+                    <option value={730}>2 Years (730 days)</option>
+                    <option value={0}>No Expiry</option>
+                  </select>
+                </label>
+
+                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                  6/6 Reward Voucher Validity
+                  <select
+                    className="input-field"
+                    style={{ marginTop: '4px' }}
+                    value={Number(settingsForm.rewardValidityDays ?? 90)}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, rewardValidityDays: Number(e.target.value) })}
+                  >
+                    <option value={30}>30 Days</option>
+                    <option value={60}>60 Days</option>
+                    <option value={90}>90 Days (3 Months)</option>
+                    <option value={180}>6 Months (180 days)</option>
+                    <option value={365}>1 Year (365 days)</option>
+                    <option value={0}>No Expiry</option>
+                  </select>
+                </label>
+              </div>
 
               <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
                 Facebook / Messenger Order Link (e.g. https://m.me/yourpage)

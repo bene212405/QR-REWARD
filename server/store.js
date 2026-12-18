@@ -27,6 +27,8 @@ const DEFAULT_DB = {
     final6Reward: 'Free 1 Flower Bouquet',
     minSpendNote: '1 flower stamp per bouquet order (min. ₱270)',
     messengerUrl: 'https://www.facebook.com/profile.php?id=61582810424688',
+    cardValidityDays: 365,
+    rewardValidityDays: 90,
     adminPin: '0827',
   },
   customers: [],
@@ -292,10 +294,113 @@ async function readRawDb() {
   return JSON.parse(raw);
 }
 
+const DAY_MS = 86400000;
+
+export function syncCustomerValidity(customer, settings, now = new Date()) {
+  let changed = false;
+  const cardDays = Number(settings?.cardValidityDays ?? 365);
+  const rewardDays = Number(settings?.rewardValidityDays ?? 90);
+  const stamps = customer.stamps || [];
+
+  if (stamps.length >= 6) {
+    if (customer.cardExpiresAt) {
+      customer.cardExpiresAt = null;
+      changed = true;
+    }
+    const earnedAtIso = customer.rewardEarnedAt || stamps[stamps.length - 1]?.stampedAt || now.toISOString();
+    if (!customer.rewardEarnedAt) {
+      customer.rewardEarnedAt = earnedAtIso;
+      changed = true;
+    }
+
+    if (rewardDays > 0) {
+      const targetExpires = new Date(new Date(earnedAtIso).getTime() + rewardDays * DAY_MS).toISOString();
+      if (customer.rewardExpiresAt !== targetExpires) {
+        customer.rewardExpiresAt = targetExpires;
+        changed = true;
+      }
+      if (now.getTime() > new Date(customer.rewardExpiresAt).getTime()) {
+        customer.lastExpiredNotice = {
+          type: 'reward',
+          voucher: customer.rewardVoucher || null,
+          expiredAt: customer.rewardExpiresAt,
+        };
+        customer.stamps = [];
+        customer.rewardVoucher = null;
+        customer.rewardEarnedAt = null;
+        customer.rewardExpiresAt = null;
+        changed = true;
+      }
+    } else if (customer.rewardExpiresAt) {
+      customer.rewardExpiresAt = null;
+      changed = true;
+    }
+  } else if (stamps.length > 0) {
+    if (customer.rewardEarnedAt || customer.rewardExpiresAt) {
+      customer.rewardEarnedAt = null;
+      customer.rewardExpiresAt = null;
+      changed = true;
+    }
+    const lastStampIso = stamps[stamps.length - 1]?.stampedAt || now.toISOString();
+    if (cardDays > 0) {
+      const targetCardExpires = new Date(new Date(lastStampIso).getTime() + cardDays * DAY_MS).toISOString();
+      if (customer.cardExpiresAt !== targetCardExpires) {
+        customer.cardExpiresAt = targetCardExpires;
+        changed = true;
+      }
+      if (now.getTime() > new Date(customer.cardExpiresAt).getTime()) {
+        customer.lastExpiredNotice = {
+          type: 'card',
+          expiredCount: stamps.length,
+          expiredAt: customer.cardExpiresAt,
+        };
+        customer.stamps = [];
+        customer.cardExpiresAt = null;
+        customer.rewardVoucher = null;
+        changed = true;
+      }
+    } else if (customer.cardExpiresAt) {
+      customer.cardExpiresAt = null;
+      changed = true;
+    }
+  } else {
+    if (customer.cardExpiresAt || customer.rewardExpiresAt || customer.rewardEarnedAt) {
+      customer.cardExpiresAt = null;
+      customer.rewardExpiresAt = null;
+      customer.rewardEarnedAt = null;
+      changed = true;
+    }
+  }
+
+  return changed;
+}
+
 export async function readDb() {
   const db = await readRawDb();
+  let changed = false;
+
   if (db?.settings?.shopName === 'FuzzMade by J&Y') {
     db.settings.shopName = 'FuzzMade by JY';
+    changed = true;
+  }
+  if (db?.settings && db.settings.cardValidityDays === undefined) {
+    db.settings.cardValidityDays = 365;
+    changed = true;
+  }
+  if (db?.settings && db.settings.rewardValidityDays === undefined) {
+    db.settings.rewardValidityDays = 90;
+    changed = true;
+  }
+  if (Array.isArray(db?.customers)) {
+    const now = new Date();
+    for (const c of db.customers) {
+      if (syncCustomerValidity(c, db.settings, now)) {
+        changed = true;
+      }
+    }
+  }
+
+  if (changed) {
     await writeDb(db);
   }
   return db;

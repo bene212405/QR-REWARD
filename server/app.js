@@ -1,7 +1,15 @@
 import express from 'express';
 import cors from 'cors';
 import QRCode from 'qrcode';
-import { readDb, writeDb, normalizePhone, generateCode, getStorageMode, getDetectedDbEnvNames } from './store.js';
+import {
+  readDb,
+  writeDb,
+  normalizePhone,
+  generateCode,
+  syncCustomerValidity,
+  getStorageMode,
+  getDetectedDbEnvNames,
+} from './store.js';
 
 const app = express();
 app.use(cors());
@@ -187,12 +195,14 @@ app.post(
       stampedAt: new Date().toISOString(),
       source: 'qr-claim',
       code: entry.code,
-     
     });
+    customer.lastExpiredNotice = null;
 
     if (customer.stamps.length === 6 && !customer.rewardVoucher) {
       customer.rewardVoucher = generateCode('BLOOM');
+      customer.rewardEarnedAt = new Date().toISOString();
     }
+    syncCustomerValidity(customer, db.settings);
 
     entry.status = 'claimed';
     entry.claimedByPhone = customer.phone;
@@ -267,6 +277,17 @@ app.put(
         db.settings[key] = String(req.body[key]).trim();
       }
     }
+    if (req.body.cardValidityDays !== undefined) {
+      const days = Math.max(0, Math.min(3650, Number(req.body.cardValidityDays) || 0));
+      db.settings.cardValidityDays = days;
+    }
+    if (req.body.rewardValidityDays !== undefined) {
+      const days = Math.max(0, Math.min(3650, Number(req.body.rewardValidityDays) || 0));
+      db.settings.rewardValidityDays = days;
+    }
+    for (const c of db.customers) {
+      syncCustomerValidity(c, db.settings);
+    }
     await writeDb(db);
     res.json({ settings: db.settings });
   })
@@ -338,10 +359,13 @@ app.post(
       source: 'manual',
       code: null,
     });
+    customer.lastExpiredNotice = null;
 
     if (customer.stamps.length === 6 && !customer.rewardVoucher) {
       customer.rewardVoucher = generateCode('BLOOM');
+      customer.rewardEarnedAt = new Date().toISOString();
     }
+    syncCustomerValidity(customer, db.settings);
 
     await writeDb(db);
     res.json({ customer });
@@ -362,7 +386,10 @@ app.post(
       customer.stamps.pop();
       if (customer.stamps.length < 6) {
         customer.rewardVoucher = null;
+        customer.rewardEarnedAt = null;
+        customer.rewardExpiresAt = null;
       }
+      syncCustomerValidity(customer, db.settings);
       await writeDb(db);
     }
     res.json({ customer });
@@ -392,6 +419,10 @@ app.post(
     customer.completedFlowers = (customer.completedFlowers || 0) + 1;
     customer.stamps = [];
     customer.rewardVoucher = null;
+    customer.rewardEarnedAt = null;
+    customer.rewardExpiresAt = null;
+    customer.cardExpiresAt = null;
+    customer.lastExpiredNotice = null;
 
     await writeDb(db);
     res.json({ customer });

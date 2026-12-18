@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   Gift,
   Link2,
@@ -42,6 +43,22 @@ function formatDate(iso) {
   } catch {
     return '';
   }
+}
+
+function getDaysLeft(iso) {
+  if (!iso) return null;
+  const diff = new Date(iso).getTime() - Date.now();
+  return Math.max(0, Math.ceil(diff / 86400000));
+}
+
+function formatValidityPeriod(days) {
+  const n = Number(days || 0);
+  if (n <= 0) return null;
+  if (n === 365) return '1 year';
+  if (n === 730) return '2 years';
+  if (n === 180) return '6 months';
+  if (n === 90) return '90 days';
+  return `${n} days`;
 }
 
 function SpiralRose({ flower, stamped, isNext, isSelected, isJustStamped, onSelect }) {
@@ -200,6 +217,12 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
   const isFullBloom = count >= 6;
   const hasMilestone3 = count >= 3;
 
+  const activeExpiryIso = isFullBloom ? customer.rewardExpiresAt : customer.cardExpiresAt;
+  const daysLeft = getDaysLeft(activeExpiryIso);
+  const isExpiringSoon = daysLeft !== null && daysLeft <= 30;
+  const cardValidityLabel = formatValidityPeriod(settings?.cardValidityDays ?? 365);
+  const rewardValidityLabel = formatValidityPeriod(settings?.rewardValidityDays ?? 90);
+
   const activeDetails =
     selectedSlot !== null && stamps[selectedSlot]
       ? { index: selectedSlot, ...stamps[selectedSlot] }
@@ -209,7 +232,8 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
 
   const copyVoucherMessage = async () => {
     if (!customer?.rewardVoucher) return;
-    const text = `Hi ${settings.shopName}! I completed my 6/6 Bouquet Loyalty Card! 💐\nName: ${customer.name}\nMobile: ${customer.phone}\nVoucher Code: ${customer.rewardVoucher}\nReward: ${settings.final6Reward}`;
+    const validLine = customer.rewardExpiresAt ? `\nValid Until: ${formatDate(customer.rewardExpiresAt)}` : '';
+    const text = `Hi ${settings.shopName}! I completed my 6/6 Bouquet Loyalty Card! 💐\nName: ${customer.name}\nMobile: ${customer.phone}\nVoucher Code: ${customer.rewardVoucher}\nReward: ${settings.final6Reward}${validLine}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedVoucher(true);
@@ -327,6 +351,85 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
           </div>
         </div>
       </div>
+
+      {/* Validity / Expiry Strip */}
+      {activeExpiryIso ? (
+        <div
+          style={{
+            marginBottom: '12px',
+            padding: '8px 12px',
+            borderRadius: '12px',
+            background: isExpiringSoon ? '#FDF1EF' : '#F4EDE1',
+            border: `1px solid ${isExpiringSoon ? '#E0B4AE' : 'var(--kraft-border)'}`,
+            color: isExpiringSoon ? '#8B2E24' : 'var(--cocoa)',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <Clock size={14} />
+            {isFullBloom ? (
+              <>
+                Reward valid until <strong style={{ color: 'var(--espresso)' }}>{formatDate(activeExpiryIso)}</strong>
+              </>
+            ) : (
+              <>
+                Card valid until <strong style={{ color: 'var(--espresso)' }}>{formatDate(activeExpiryIso)}</strong>
+              </>
+            )}
+          </span>
+          <span
+            style={{
+              fontSize: '0.72rem',
+              fontWeight: 800,
+              color: isExpiringSoon ? 'var(--danger)' : 'var(--sage)',
+            }}
+          >
+            {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left{!isFullBloom ? ' • Order extends validity' : ''}
+          </span>
+        </div>
+      ) : count === 0 && customer.lastExpiredNotice ? (
+        <div
+          style={{
+            marginBottom: '12px',
+            padding: '9px 12px',
+            borderRadius: '12px',
+            background: '#FDF1EF',
+            border: '1px solid #E0B4AE',
+            color: '#7E2E26',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+          }}
+        >
+          {customer.lastExpiredNotice.type === 'reward'
+            ? `Your previous reward voucher expired on ${formatDate(customer.lastExpiredNotice.expiredAt)}. Place a new order to start blooming again!`
+            : `Your previous ${customer.lastExpiredNotice.expiredCount || ''}-flower card expired on ${formatDate(customer.lastExpiredNotice.expiredAt)}. Place a new order to start fresh!`}
+        </div>
+      ) : count === 0 && cardValidityLabel ? (
+        <div
+          style={{
+            marginBottom: '12px',
+            padding: '7px 12px',
+            borderRadius: '12px',
+            background: '#F4EDE1',
+            border: '1px solid var(--kraft-border)',
+            color: 'var(--cocoa)',
+            fontSize: '0.76rem',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}
+        >
+          <Clock size={13} />
+          <span>Valid for {cardValidityLabel} from your first bouquet stamp</span>
+        </div>
+      ) : null}
 
       {/* Bouquet with 6 Flowers SVG Canvas */}
       <div
@@ -894,6 +997,13 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
           </div>
           <div style={{ fontSize: '0.75rem', color: '#78561F', marginTop: '8px' }}>
             Send this voucher code or a screenshot when you place your next online order to redeem!
+            {customer.rewardExpiresAt ? (
+              <>
+                {' '}
+                <strong>Valid until {formatDate(customer.rewardExpiresAt)}</strong> ({daysLeft}{' '}
+                {daysLeft === 1 ? 'day' : 'days'} left).
+              </>
+            ) : null}
           </div>
         </div>
       )}
@@ -964,7 +1074,11 @@ export function FlowerLoyaltyCard({ customer, settings, justStampedIndex = null 
           color: 'var(--cocoa)',
         }}
       >
-        <span>{settings.minSpendNote}</span>
+        <span>
+          {settings.minSpendNote}
+          {cardValidityLabel ? ` • Card valid for ${cardValidityLabel}` : ''}
+          {rewardValidityLabel ? ` • Reward valid ${rewardValidityLabel}` : ''}
+        </span>
         {customer.completedFlowers > 0 && (
           <span style={{ fontWeight: 700, color: 'var(--sage)' }}>
             Completed Bouquets: {customer.completedFlowers}

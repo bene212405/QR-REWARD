@@ -27,6 +27,8 @@ export default function App() {
     final6Reward: 'Free 1 Flower Bouquet',
     minSpendNote: '1 flower stamp per bouquet order (min. ₱270)',
     messengerUrl: 'https://www.facebook.com/profile.php?id=61582810424688',
+    cardValidityDays: 365,
+    rewardValidityDays: 90,
   });
 
   // Claim QR state from ?claim=CODE
