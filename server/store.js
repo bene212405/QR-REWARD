@@ -33,6 +33,7 @@ const DEFAULT_DB = {
   },
   customers: [],
   claimCodes: [],
+  auditLogs: [],
 };
 
 function getPostgresUrl() {
@@ -295,8 +296,26 @@ async function readRawDb() {
 }
 
 const DAY_MS = 86400000;
+const MAX_AUDIT_LOGS = 500;
 
-export function syncCustomerValidity(customer, settings, now = new Date()) {
+export function recordAudit(db, { action, actor = 'system', target = '', details = '' }) {
+  if (!Array.isArray(db.auditLogs)) {
+    db.auditLogs = [];
+  }
+  db.auditLogs.unshift({
+    id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    timestamp: new Date().toISOString(),
+    action: String(action || 'EVENT'),
+    actor: String(actor || 'system'),
+    target: String(target || ''),
+    details: String(details || ''),
+  });
+  if (db.auditLogs.length > MAX_AUDIT_LOGS) {
+    db.auditLogs.length = MAX_AUDIT_LOGS;
+  }
+}
+
+export function syncCustomerValidity(customer, settings, now = new Date(), dbForAudit = null) {
   let changed = false;
   const cardDays = Number(settings?.cardValidityDays ?? 365);
   const rewardDays = Number(settings?.rewardValidityDays ?? 90);
@@ -325,6 +344,14 @@ export function syncCustomerValidity(customer, settings, now = new Date()) {
           voucher: customer.rewardVoucher || null,
           expiredAt: customer.rewardExpiresAt,
         };
+        if (dbForAudit) {
+          recordAudit(dbForAudit, {
+            action: 'REWARD_EXPIRED',
+            actor: 'system',
+            target: customer.phone,
+            details: `${customer.name} (${customer.phone}) 6/6 reward voucher ${customer.rewardVoucher || ''} expired and card reset.`,
+          });
+        }
         customer.stamps = [];
         customer.rewardVoucher = null;
         customer.rewardEarnedAt = null;
@@ -354,6 +381,14 @@ export function syncCustomerValidity(customer, settings, now = new Date()) {
           expiredCount: stamps.length,
           expiredAt: customer.cardExpiresAt,
         };
+        if (dbForAudit) {
+          recordAudit(dbForAudit, {
+            action: 'CARD_EXPIRED',
+            actor: 'system',
+            target: customer.phone,
+            details: `${customer.name} (${customer.phone}) ${stamps.length}/6 card expired due to inactivity and reset.`,
+          });
+        }
         customer.stamps = [];
         customer.cardExpiresAt = null;
         customer.rewardVoucher = null;
@@ -391,10 +426,14 @@ export async function readDb() {
     db.settings.rewardValidityDays = 90;
     changed = true;
   }
+  if (db && !Array.isArray(db.auditLogs)) {
+    db.auditLogs = [];
+    changed = true;
+  }
   if (Array.isArray(db?.customers)) {
     const now = new Date();
     for (const c of db.customers) {
-      if (syncCustomerValidity(c, db.settings, now)) {
+      if (syncCustomerValidity(c, db.settings, now, db)) {
         changed = true;
       }
     }

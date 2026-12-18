@@ -7,6 +7,7 @@ import {
   normalizePhone,
   generateCode,
   syncCustomerValidity,
+  recordAudit,
   getStorageMode,
   getDetectedDbEnvNames,
 } from './store.js';
@@ -96,6 +97,12 @@ app.post(
         redemptionHistory: [],
       };
       db.customers.unshift(customer);
+      recordAudit(db, {
+        action: 'CUSTOMER_REGISTERED',
+        actor: 'customer',
+        target: customer.phone,
+        details: `${customer.name} (${customer.phone}) registered for a loyalty card.`,
+      });
       await writeDb(db);
     } else if (name || socialHandle || occasionNote) {
       if (name && String(name).trim()) customer.name = String(name).trim();
@@ -163,11 +170,13 @@ app.post(
       return res.status(409).json({ error: 'This claim QR/code has already been used.' });
     }
 
+    let isNewCustomer = false;
     let customer = db.customers.find((c) => c.phone === phone);
     if (!customer) {
       if (!name || !String(name).trim()) {
         return res.json({ needsRegistration: true, phone, code });
       }
+      isNewCustomer = true;
       customer = {
         phone,
         name: String(name).trim(),
@@ -208,6 +217,21 @@ app.post(
     entry.claimedByPhone = customer.phone;
     entry.claimedAt = new Date().toISOString();
 
+    if (isNewCustomer) {
+      recordAudit(db, {
+        action: 'CUSTOMER_REGISTERED',
+        actor: 'customer',
+        target: customer.phone,
+        details: `${customer.name} (${customer.phone}) registered via QR claim ${entry.code}.`,
+      });
+    }
+    recordAudit(db, {
+      action: 'QR_STAMP_CLAIMED',
+      actor: 'customer',
+      target: customer.phone,
+      details: `${customer.name} (${customer.phone}) claimed ${entry.code} -> ${customer.stamps.length}/6.${customer.rewardVoucher ? ` Voucher unlocked: ${customer.rewardVoucher}` : ''}`,
+    });
+
     await writeDb(db);
     res.json({
       customer,
@@ -246,6 +270,7 @@ app.get(
       settings: db.settings,
       customers: db.customers,
       claimCodes: db.claimCodes,
+      auditLogs: db.auditLogs || [],
       stats: {
         totalCustomers: db.customers.length,
         activeCodes: db.claimCodes.filter((c) => c.status === 'active').length,
@@ -286,8 +311,14 @@ app.put(
       db.settings.rewardValidityDays = days;
     }
     for (const c of db.customers) {
-      syncCustomerValidity(c, db.settings);
+      syncCustomerValidity(c, db.settings, new Date(), db);
     }
+    recordAudit(db, {
+      action: 'SETTINGS_UPDATED',
+      actor: 'admin',
+      target: db.settings.shopName,
+      details: `Updated shop/reward settings (Card validity: ${db.settings.cardValidityDays}d, Reward validity: ${db.settings.rewardValidityDays}d).`,
+    });
     await writeDb(db);
     res.json({ settings: db.settings });
   })
@@ -319,6 +350,12 @@ app.post(
       created.push(entry);
     }
 
+    recordAudit(db, {
+      action: 'QR_CODES_GENERATED',
+      actor: 'admin',
+      target: created.map((c) => c.code).join(', '),
+      details: `Generated ${created.length} claim QR code(s)${customerHint ? ` for ${customerHint}` : ''}.`,
+    });
     await writeDb(db);
     res.json({ created });
   })
@@ -330,7 +367,16 @@ app.delete(
   asyncRoute(async (req, res) => {
     const code = String(req.params.code || '').trim().toUpperCase();
     const db = await readDb();
+    const existing = db.claimCodes.find((c) => c.code === code);
     db.claimCodes = db.claimCodes.filter((c) => c.code !== code);
+    if (existing) {
+      recordAudit(db, {
+        action: 'QR_CODE_DELETED',
+        actor: 'admin',
+        target: code,
+        details: `Deleted ${existing.status} claim QR ${code}${existing.customerHint ? ` (${existing.customerHint})` : ''}.`,
+      });
+    }
     await writeDb(db);
     res.json({ ok: true });
   })
@@ -366,6 +412,12 @@ app.post(
       customer.rewardEarnedAt = new Date().toISOString();
     }
     syncCustomerValidity(customer, db.settings);
+    recordAudit(db, {
+      action: 'MANUAL_STAMP_ADDED',
+      actor: 'admin',
+      target: customer.phone,
+      details: `Added +1 manual stamp to ${customer.name} (${customer.phone}) -> ${customer.stamps.length}/6.${note && note !== 'Manual Seller Stamp' ? ` Note: ${note}` : ''}${customer.rewardVoucher ? ` Voucher: ${customer.rewardVoucher}` : ''}`,
+    });
 
     await writeDb(db);
     res.json({ customer });
@@ -383,13 +435,19 @@ app.post(
       return res.status(404).json({ error: 'Customer not found.' });
     }
     if (customer.stamps.length > 0) {
-      customer.stamps.pop();
+      const removed = customer.stamps.pop();
       if (customer.stamps.length < 6) {
         customer.rewardVoucher = null;
         customer.rewardEarnedAt = null;
         customer.rewardExpiresAt = null;
       }
       syncCustomerValidity(customer, db.settings);
+      recordAudit(db, {
+        action: 'STAMP_UNDONE',
+        actor: 'admin',
+        target: customer.phone,
+        details: `Removed last stamp (${removed?.source || 'stamp'}${removed?.code ? ` ${removed.code}` : ''}) from ${customer.name} (${customer.phone}) -> ${customer.stamps.length}/6.`,
+      });
       await writeDb(db);
     }
     res.json({ customer });
@@ -410,9 +468,10 @@ app.post(
       return res.status(400).json({ error: 'Customer has not completed all 6 petals yet.' });
     }
 
+    const voucher = customer.rewardVoucher || generateCode('BLOOM');
     customer.redemptionHistory = customer.redemptionHistory || [];
     customer.redemptionHistory.unshift({
-      voucher: customer.rewardVoucher || generateCode('BLOOM'),
+      voucher,
       reward: db.settings.final6Reward,
       redeemedAt: new Date().toISOString(),
     });
@@ -423,6 +482,13 @@ app.post(
     customer.rewardExpiresAt = null;
     customer.cardExpiresAt = null;
     customer.lastExpiredNotice = null;
+
+    recordAudit(db, {
+      action: 'REWARD_REDEEMED',
+      actor: 'admin',
+      target: customer.phone,
+      details: `${customer.name} (${customer.phone}) redeemed 6/6 reward "${db.settings.final6Reward}" (Voucher: ${voucher}). Completed bouquets: ${customer.completedFlowers}.`,
+    });
 
     await writeDb(db);
     res.json({ customer });
@@ -435,7 +501,16 @@ app.delete(
   asyncRoute(async (req, res) => {
     const phone = normalizePhone(req.params.phone);
     const db = await readDb();
+    const existing = db.customers.find((c) => c.phone === phone);
     db.customers = db.customers.filter((c) => c.phone !== phone);
+    if (existing) {
+      recordAudit(db, {
+        action: 'CUSTOMER_DELETED',
+        actor: 'admin',
+        target: existing.phone,
+        details: `Deleted customer ${existing.name} (${existing.phone}) who had ${existing.stamps?.length || 0}/6 stamps.`,
+      });
+    }
     await writeDb(db);
     res.json({ ok: true });
   })

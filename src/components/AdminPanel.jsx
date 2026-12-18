@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Check,
+  ClipboardList,
   Copy,
   Download,
   Gift,
@@ -39,6 +40,35 @@ function formatShortDate(iso) {
     return '';
   }
 }
+
+function formatDateTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString('en-PH', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+const AUDIT_META = {
+  CUSTOMER_REGISTERED: { label: 'Customer Registered', group: 'customers', bg: '#E6EDE0', color: '#4B603E' },
+  QR_STAMP_CLAIMED: { label: 'QR Stamp Claimed', group: 'stamps', bg: '#E6EDE0', color: '#4B603E' },
+  MANUAL_STAMP_ADDED: { label: 'Manual Stamp', group: 'stamps', bg: '#EDE4D3', color: '#5D483A' },
+  STAMP_UNDONE: { label: 'Stamp Undone', group: 'stamps', bg: '#FDF1EF', color: '#9E3B31' },
+  REWARD_REDEEMED: { label: 'Reward Redeemed', group: 'rewards', bg: '#FDF3DC', color: '#8F5D12' },
+  QR_CODES_GENERATED: { label: 'QR Generated', group: 'codes', bg: '#EDE4D3', color: '#5D483A' },
+  QR_CODE_DELETED: { label: 'QR Deleted', group: 'codes', bg: '#FDF1EF', color: '#9E3B31' },
+  CUSTOMER_DELETED: { label: 'Customer Deleted', group: 'customers', bg: '#FDF1EF', color: '#9E3B31' },
+  SETTINGS_UPDATED: { label: 'Settings Updated', group: 'system', bg: '#EFE7D8', color: '#6B574C' },
+  CARD_EXPIRED: { label: 'Card Expired', group: 'system', bg: '#FDF1EF', color: '#9E3B31' },
+  REWARD_EXPIRED: { label: 'Reward Expired', group: 'system', bg: '#FDF1EF', color: '#9E3B31' },
+};
 
 function LandscapeThankYouCard({ entry, qrDataUrl, settings, compact = false }) {
   const shopName = settings?.shopName || 'FuzzMade by JY';
@@ -222,6 +252,10 @@ export function AdminPanel({ onSettingsUpdated }) {
   // Customer management state
   const [searchQuery, setSearchQuery] = useState('');
   const [manualNoteByPhone, setManualNoteByPhone] = useState({});
+
+  // Audit records state
+  const [auditFilter, setAuditFilter] = useState('all'); // 'all' | 'stamps' | 'rewards' | 'codes' | 'customers' | 'system'
+  const [auditSearch, setAuditSearch] = useState('');
 
   const showToast = (text, type = 'ok') => {
     setToast({ text, type });
@@ -657,6 +691,14 @@ export function AdminPanel({ onSettingsUpdated }) {
         >
           <Users size={16} />
           Customers ({overview.customers.length})
+        </button>
+        <button
+          type="button"
+          className={tab === 'audit' ? 'btn-primary' : 'btn-outline'}
+          onClick={() => setTab('audit')}
+        >
+          <ClipboardList size={16} />
+          Audit Records ({(overview.auditLogs || []).length})
         </button>
         <button
           type="button"
@@ -1201,7 +1243,186 @@ export function AdminPanel({ onSettingsUpdated }) {
         </div>
       )}
 
-      {/* TAB 3: SHOP QR & SETTINGS */}
+      {/* TAB 3: AUDIT RECORDS */}
+      {tab === 'audit' && (() => {
+        const logs = overview.auditLogs || [];
+        const q = auditSearch.trim().toLowerCase();
+        const filteredLogs = logs.filter((item) => {
+          const meta = AUDIT_META[item.action] || { group: 'system' };
+          if (auditFilter !== 'all' && meta.group !== auditFilter) return false;
+          if (!q) return true;
+          return (
+            String(item.action || '').toLowerCase().includes(q) ||
+            String(item.actor || '').toLowerCase().includes(q) ||
+            String(item.target || '').toLowerCase().includes(q) ||
+            String(item.details || '').toLowerCase().includes(q)
+          );
+        });
+
+        const exportCsv = () => {
+          const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+          const header = ['Timestamp', 'Action', 'Actor', 'Target', 'Details'].join(',');
+          const rows = filteredLogs.map((l) =>
+            [l.timestamp, l.action, l.actor, l.target, l.details].map(escape).join(',')
+          );
+          const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `fuzzmade-audit-records-${new Date().toISOString().slice(0, 10)}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        return (
+          <div className="brand-card no-print" style={{ padding: '20px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+                marginBottom: '12px',
+              }}
+            >
+              <div>
+                <h3 className="font-serif-brand" style={{ margin: 0, fontSize: '1.35rem' }}>
+                  Audit Records
+                </h3>
+                <div style={{ fontSize: '0.78rem', color: 'var(--cocoa)', marginTop: '2px' }}>
+                  Tracks every stamp, QR generation, reward redemption, expiry, and admin edit.
+                </div>
+              </div>
+              {filteredLogs.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '7px 12px', fontSize: '0.78rem' }}
+                  onClick={exportCsv}
+                >
+                  <Download size={14} />
+                  Export CSV ({filteredLogs.length})
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gap: '10px', marginBottom: '14px' }}>
+              <div style={{ position: 'relative' }}>
+                <Search
+                  size={16}
+                  style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--taupe)' }}
+                />
+                <input
+                  className="input-field"
+                  style={{ paddingLeft: '36px' }}
+                  placeholder="Search phone, customer name, QR code, or action..."
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'stamps', label: 'Stamps' },
+                  { id: 'rewards', label: 'Rewards' },
+                  { id: 'codes', label: 'QR Codes' },
+                  { id: 'customers', label: 'Customers' },
+                  { id: 'system', label: 'Settings / Expiry' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={auditFilter === f.id ? 'btn-primary' : 'btn-outline'}
+                    style={{ padding: '5px 11px', fontSize: '0.74rem', borderRadius: '999px' }}
+                    onClick={() => setAuditFilter(f.id)}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: '8px' }}>
+              {filteredLogs.length === 0 && (
+                <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '20px', fontSize: '0.85rem' }}>
+                  No audit records yet for this filter.
+                </div>
+              )}
+
+              {filteredLogs.map((item) => {
+                const meta = AUDIT_META[item.action] || {
+                  label: item.action,
+                  bg: '#EFE7D8',
+                  color: '#6B574C',
+                };
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      background: '#F9F5ED',
+                      border: '1px solid var(--kraft-border)',
+                      borderRadius: '13px',
+                      padding: '10px 12px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: meta.bg,
+                            color: meta.color,
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          {meta.label}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: '999px',
+                            background: '#FFFFFF',
+                            border: '1px solid var(--kraft-border)',
+                            color: 'var(--cocoa)',
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          by {item.actor}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.73rem', color: 'var(--cocoa)' }}>
+                        {formatDateTime(item.timestamp)}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--espresso)', lineHeight: 1.4 }}>
+                      {item.details}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* TAB 4: SHOP QR & SETTINGS */}
       {tab === 'settings' && settingsForm && (
         <div style={{ display: 'grid', gap: '16px' }}>
           <div className="brand-card no-print" style={{ padding: '20px', textAlign: 'center' }}>
