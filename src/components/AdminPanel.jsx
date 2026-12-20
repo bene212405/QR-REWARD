@@ -873,7 +873,52 @@ export function AdminPanel({ onSettingsUpdated }) {
     showToast(`Exported ${customersList.length} customer(s), orders, & stamps for Excel.`);
   };
 
-  if (!adminPin || !overview) {
+  if (adminPin && !overview) {
+    return (
+      <div className="brand-card" style={{ padding: '28px 22px', maxWidth: '420px', margin: '0 auto', textAlign: 'center' }}>
+        <div
+          style={{
+            width: '46px',
+            height: '46px',
+            borderRadius: '14px',
+            background: 'var(--bg-kraft)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: '10px',
+          }}
+        >
+          <Sparkles size={20} color="var(--espresso)" />
+        </div>
+        <h2 className="font-serif-brand" style={{ margin: 0, fontSize: '1.5rem' }}>
+          {authError ? 'Unable to Load Dashboard' : 'Loading Seller Dashboard...'}
+        </h2>
+        <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: authError ? 'var(--danger)' : 'var(--cocoa)' }}>
+          {authError || 'Syncing your orders, customers, and QR codes.'}
+        </p>
+        {authError && (
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '14px', flexWrap: 'wrap' }}>
+            <button type="button" className="btn-primary" onClick={() => fetchOverview(adminPin)}>
+              Retry
+            </button>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => {
+                sessionStorage.removeItem('fuzzmade_admin_pin');
+                setAdminPin('');
+                setAuthError('');
+              }}
+            >
+              Back to PIN Login
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (!adminPin) {
     return (
       <div className="brand-card" style={{ padding: '28px 22px', maxWidth: '420px', margin: '0 auto' }}>
         <div style={{ textAlign: 'center', marginBottom: '18px' }}>

@@ -49,6 +49,11 @@ export default function App() {
 
   const [customer, setCustomer] = useState(null);
   const [savedProfile, setSavedProfile] = useState(null);
+  const [restoringSession, setRestoringSession] = useState(() => {
+    if (checkIsAdminPath()) return false;
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(params.get('phone') || localStorage.getItem('fuzzmade_phone'));
+  });
   const [useDifferentPhone, setUseDifferentPhone] = useState(false);
   const [justStampedIndex, setJustStampedIndex] = useState(null);
   const [formError, setFormError] = useState('');
@@ -79,20 +84,24 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const urlPhone = params.get('phone');
     const savedPhone = urlPhone || localStorage.getItem('fuzzmade_phone');
-    if (savedPhone) {
-      fetch(`/api/customers/${encodeURIComponent(savedPhone)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data?.customer) {
-            setSavedProfile(data.customer);
-            setPhone(data.customer.phone);
-            if (!claimCode) {
-              setCustomer(data.customer);
-            }
-          }
-        })
-        .catch(() => {});
+    if (!savedPhone) {
+      setRestoringSession(false);
+      return;
     }
+    setRestoringSession(true);
+    fetch(`/api/customers/${encodeURIComponent(savedPhone)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.customer) {
+          setSavedProfile(data.customer);
+          setPhone(data.customer.phone);
+          if (!claimCode) {
+            setCustomer(data.customer);
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setRestoringSession(false));
   }, [claimCode, isAdminRoute]);
 
   // Check ?claim=CODE metadata
@@ -322,7 +331,17 @@ export default function App() {
           )}
 
           {/* Active Customer Flower Card */}
-          {customer && !claimCode ? (
+          {restoringSession && !customer && !savedProfile ? (
+            <div className="brand-card keepsake-frame" style={{ padding: '28px 20px', textAlign: 'center' }}>
+              <Sparkles size={20} color="var(--taupe)" style={{ marginBottom: '8px' }} />
+              <div className="font-serif-brand" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                Loading your bouquet card...
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--cocoa)', marginTop: '4px' }}>
+                Just a moment while we fetch your stamps.
+              </div>
+            </div>
+          ) : customer && !claimCode ? (
             <>
               <FlowerLoyaltyCard
                 customer={customer}
