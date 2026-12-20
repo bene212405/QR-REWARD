@@ -92,6 +92,7 @@ app.post(
         occasionNote: String(occasionNote || '').trim(),
         createdAt: new Date().toISOString(),
         stamps: [],
+        orders: [],
         rewardVoucher: null,
         completedFlowers: 0,
         redemptionHistory: [],
@@ -184,6 +185,7 @@ app.post(
         occasionNote: String(occasionNote || '').trim(),
         createdAt: new Date().toISOString(),
         stamps: [],
+        orders: [],
         rewardVoucher: null,
         completedFlowers: 0,
         redemptionHistory: [],
@@ -266,6 +268,10 @@ app.get(
       (sum, c) => sum + (c.redemptionHistory?.length || 0),
       0
     );
+    const pendingOrders = db.customers.reduce(
+      (sum, c) => sum + (c.orders || []).filter((o) => !o.done).length,
+      0
+    );
 
     res.json({
       storageMode: getStorageMode(),
@@ -280,6 +286,7 @@ app.get(
         totalStampsGiven,
         completedBlooms,
         redeemedRewards,
+        pendingOrders,
       },
     });
   })
@@ -540,6 +547,164 @@ app.post(
       target: customer.phone,
       details: `${customer.name} (${customer.phone}) redeemed 6/6 reward "${db.settings.final6Reward}" (Voucher: ${voucher}). Completed bouquets: ${customer.completedFlowers}.`,
     });
+
+    await writeDb(db);
+    res.json({ customer });
+  })
+);
+
+app.post(
+  '/api/admin/customers',
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const { phone: rawPhone, name, socialHandle = '', occasionNote = '' } = req.body || {};
+    const phone = normalizePhone(rawPhone);
+    const cleanName = String(name || '').trim();
+
+    if (!cleanName) {
+      return res.status(400).json({ error: 'Customer name is required.' });
+    }
+    if (!phone || phone.length < 7) {
+      return res.status(400).json({ error: 'Please enter a valid mobile number.' });
+    }
+
+    const db = await readDb();
+    if (db.customers.some((c) => c.phone === phone)) {
+      return res.status(409).json({ error: 'A customer with this mobile number already exists.' });
+    }
+
+    const customer = {
+      phone,
+      name: cleanName,
+      socialHandle: String(socialHandle).trim(),
+      occasionNote: String(occasionNote).trim(),
+      createdAt: new Date().toISOString(),
+      stamps: [],
+      orders: [],
+      rewardVoucher: null,
+      completedFlowers: 0,
+      redemptionHistory: [],
+    };
+    db.customers.unshift(customer);
+    recordAudit(db, {
+      action: 'CUSTOMER_REGISTERED',
+      actor: 'admin',
+      target: customer.phone,
+      details: `Added customer ${customer.name} (${customer.phone}) from Seller Admin.`,
+    });
+    await writeDb(db);
+    res.json({ customer });
+  })
+);
+
+app.post(
+  '/api/admin/customers/:phone/orders',
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const phone = normalizePhone(req.params.phone);
+    const { item, deadline = '' } = req.body || {};
+    const cleanItem = String(item || '').trim();
+    const cleanDeadline = String(deadline || '').trim();
+
+    if (!cleanItem) {
+      return res.status(400).json({ error: 'Please enter the order details.' });
+    }
+
+    const db = await readDb();
+    const customer = db.customers.find((c) => c.phone === phone);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    customer.orders = customer.orders || [];
+    const order = {
+      id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      item: cleanItem,
+      deadline: cleanDeadline,
+      done: false,
+      createdAt: new Date().toISOString(),
+      completedAt: null,
+    };
+    customer.orders.unshift(order);
+
+    recordAudit(db, {
+      action: 'ORDER_ADDED',
+      actor: 'admin',
+      target: customer.phone,
+      details: `Added order "${order.item}"${order.deadline ? ` (Deadline: ${order.deadline})` : ''} for ${customer.name} (${customer.phone}).`,
+    });
+    await writeDb(db);
+    res.json({ customer, order });
+  })
+);
+
+app.patch(
+  '/api/admin/customers/:phone/orders/:orderId',
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const phone = normalizePhone(req.params.phone);
+    const orderId = String(req.params.orderId || '').trim();
+    const { done, item, deadline } = req.body || {};
+
+    const db = await readDb();
+    const customer = db.customers.find((c) => c.phone === phone);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    const order = (customer.orders || []).find((o) => o.id === orderId);
+    if (!order) {
+      return res.status(404).json({ error: 'Order item not found.' });
+    }
+
+    const prevDone = Boolean(order.done);
+    if (item !== undefined && String(item).trim()) {
+      order.item = String(item).trim();
+    }
+    if (deadline !== undefined) {
+      order.deadline = String(deadline || '').trim();
+    }
+    if (done !== undefined) {
+      order.done = Boolean(done);
+      order.completedAt = order.done ? new Date().toISOString() : null;
+      if (order.done !== prevDone) {
+        recordAudit(db, {
+          action: order.done ? 'ORDER_DONE' : 'ORDER_REOPENED',
+          actor: 'admin',
+          target: customer.phone,
+          details: `${order.done ? 'Completed' : 'Reopened'} order "${order.item}" for ${customer.name} (${customer.phone}).`,
+        });
+      }
+    }
+
+    await writeDb(db);
+    res.json({ customer, order });
+  })
+);
+
+app.delete(
+  '/api/admin/customers/:phone/orders/:orderId',
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const phone = normalizePhone(req.params.phone);
+    const orderId = String(req.params.orderId || '').trim();
+
+    const db = await readDb();
+    const customer = db.customers.find((c) => c.phone === phone);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    const existing = (customer.orders || []).find((o) => o.id === orderId);
+    customer.orders = (customer.orders || []).filter((o) => o.id !== orderId);
+    if (existing) {
+      recordAudit(db, {
+        action: 'ORDER_DELETED',
+        actor: 'admin',
+        target: customer.phone,
+        details: `Deleted order "${existing.item}" from ${customer.name} (${customer.phone}).`,
+      });
+    }
 
     await writeDb(db);
     res.json({ customer });

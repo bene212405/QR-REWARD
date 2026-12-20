@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  CalendarClock,
   Check,
   ClipboardList,
   Copy,
@@ -16,6 +17,7 @@ import {
   Settings,
   Sparkles,
   Trash2,
+  UserPlus,
   Users,
 } from 'lucide-react';
 function formatValidityShort(days) {
@@ -66,10 +68,89 @@ const AUDIT_META = {
   QR_CODES_GENERATED: { label: 'QR Generated', group: 'codes', bg: '#EDE4D3', color: '#5D483A' },
   QR_CODE_DELETED: { label: 'QR Deleted', group: 'codes', bg: '#FDF1EF', color: '#9E3B31' },
   CUSTOMER_DELETED: { label: 'Customer Deleted', group: 'customers', bg: '#FDF1EF', color: '#9E3B31' },
+  ORDER_ADDED: { label: 'Order Listed', group: 'orders', bg: '#EDE4D3', color: '#5D483A' },
+  ORDER_DONE: { label: 'Order Done', group: 'orders', bg: '#E6EDE0', color: '#3F5234' },
+  ORDER_REOPENED: { label: 'Order Reopened', group: 'orders', bg: '#FDF3DC', color: '#8F5D12' },
+  ORDER_DELETED: { label: 'Order Removed', group: 'orders', bg: '#FDF1EF', color: '#9E3B31' },
   SETTINGS_UPDATED: { label: 'Settings Updated', group: 'system', bg: '#EFE7D8', color: '#6B574C' },
   CARD_EXPIRED: { label: 'Card Expired', group: 'system', bg: '#FDF1EF', color: '#9E3B31' },
   REWARD_EXPIRED: { label: 'Reward Expired', group: 'system', bg: '#FDF1EF', color: '#9E3B31' },
 };
+
+function toLocalYmd(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatDeadlineDate(ymd) {
+  if (!ymd) return '';
+  const parts = String(ymd).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return ymd;
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  return dt.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function getDeadlineBadge(deadline, done) {
+  if (done) {
+    return {
+      label: deadline ? `Nagawa na (${formatDeadlineDate(deadline)})` : 'Nagawa na',
+      bg: 'var(--sage-soft)',
+      color: '#3F5234',
+      border: '#A6BA96',
+      urgency: 99,
+    };
+  }
+  if (!deadline) {
+    return {
+      label: 'No deadline',
+      bg: '#EFE7D8',
+      color: 'var(--cocoa)',
+      border: 'var(--kraft-border)',
+      urgency: 4,
+    };
+  }
+  const today = new Date();
+  const todayStr = toLocalYmd(today);
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const tomorrowStr = toLocalYmd(tomorrow);
+
+  if (deadline < todayStr) {
+    return {
+      label: `Overdue • ${formatDeadlineDate(deadline)}`,
+      bg: '#FDF1EF',
+      color: '#B54D42',
+      border: '#E0B4AE',
+      urgency: 0,
+    };
+  }
+  if (deadline === todayStr) {
+    return {
+      label: `Due Today • ${formatDeadlineDate(deadline)}`,
+      bg: '#FDF3DC',
+      color: '#9D6A1A',
+      border: '#D79734',
+      urgency: 1,
+    };
+  }
+  if (deadline === tomorrowStr) {
+    return {
+      label: `Due Tomorrow • ${formatDeadlineDate(deadline)}`,
+      bg: '#FEF6DF',
+      color: '#8C5B12',
+      border: '#E1BD75',
+      urgency: 2,
+    };
+  }
+  return {
+    label: `Deadline: ${formatDeadlineDate(deadline)}`,
+    bg: '#F4EDE1',
+    color: 'var(--espresso)',
+    border: 'var(--kraft-border)',
+    urgency: 3,
+  };
+}
 
 function LandscapeThankYouCard({ entry, qrDataUrl, settings, compact = false }) {
   const shopName = settings?.shopName || 'FuzzMade by JY';
@@ -250,8 +331,15 @@ export function AdminPanel({ onSettingsUpdated }) {
   const [copiedId, setCopiedId] = useState('');
   const [toast, setToast] = useState(null); // { type: 'ok' | 'err', text: string }
 
-  // Customer management state
+  // Customer management & per-customer order checklist state
   const [searchQuery, setSearchQuery] = useState('');
+  const [customerFilter, setCustomerFilter] = useState('all'); // 'all' | 'pending' | 'urgent'
+  const [customerViewMode, setCustomerViewMode] = useState('by-customer'); // 'by-customer' | 'deadlines'
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [newCustName, setNewCustName] = useState('');
+  const [newCustPhone, setNewCustPhone] = useState('');
+  const [newCustSocial, setNewCustSocial] = useState('');
+  const [orderDraftByPhone, setOrderDraftByPhone] = useState({});
   const [manualNoteByPhone, setManualNoteByPhone] = useState({});
 
   // Audit records state
@@ -500,6 +588,92 @@ export function AdminPanel({ onSettingsUpdated }) {
     fetchOverview(adminPin);
   };
 
+  const handleAddCustomer = async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/admin/customers', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': adminPin,
+      },
+      body: JSON.stringify({
+        name: newCustName,
+        phone: newCustPhone,
+        socialHandle: newCustSocial,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || 'Could not add customer.', 'err');
+      return;
+    }
+    setNewCustName('');
+    setNewCustPhone('');
+    setNewCustSocial('');
+    setShowAddCustomer(false);
+    showToast(`Added ${data.customer.name}! You can now list their orders below.`);
+    fetchOverview(adminPin);
+  };
+
+  const handleAddOrder = async (e, phone) => {
+    e.preventDefault();
+    const draft = orderDraftByPhone[phone] || {};
+    const item = String(draft.item || '').trim();
+    const deadline = String(draft.deadline || '').trim();
+    if (!item) {
+      showToast('Enter the order item first.', 'err');
+      return;
+    }
+    const res = await fetch(`/api/admin/customers/${encodeURIComponent(phone)}/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': adminPin,
+      },
+      body: JSON.stringify({ item, deadline }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || 'Could not add order.', 'err');
+      return;
+    }
+    setOrderDraftByPhone((prev) => ({ ...prev, [phone]: { item: '', deadline: '' } }));
+    showToast(`Listed order "${item}".`);
+    fetchOverview(adminPin);
+  };
+
+  const handleToggleOrder = async (phone, order) => {
+    const res = await fetch(
+      `/api/admin/customers/${encodeURIComponent(phone)}/orders/${encodeURIComponent(order.id)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': adminPin,
+        },
+        body: JSON.stringify({ done: !order.done }),
+      }
+    );
+    if (res.ok) {
+      showToast(!order.done ? `Marked "${order.item}" as done!` : `Reopened "${order.item}".`);
+      fetchOverview(adminPin);
+    }
+  };
+
+  const handleDeleteOrder = async (phone, order) => {
+    const res = await fetch(
+      `/api/admin/customers/${encodeURIComponent(phone)}/orders/${encodeURIComponent(order.id)}`,
+      {
+        method: 'DELETE',
+        headers: { 'x-admin-pin': adminPin },
+      }
+    );
+    if (res.ok) {
+      showToast(`Removed order "${order.item}".`);
+      fetchOverview(adminPin);
+    }
+  };
+
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     const res = await fetch('/api/admin/settings', {
@@ -592,7 +766,8 @@ export function AdminPanel({ onSettingsUpdated }) {
     return (
       c.name.toLowerCase().includes(q) ||
       c.phone.toLowerCase().includes(q) ||
-      (c.socialHandle || '').toLowerCase().includes(q)
+      (c.socialHandle || '').toLowerCase().includes(q) ||
+      (c.orders || []).some((o) => String(o.item || '').toLowerCase().includes(q))
     );
   });
 
@@ -676,6 +851,7 @@ export function AdminPanel({ onSettingsUpdated }) {
       >
         {[
           { label: 'Customers', value: overview.stats.totalCustomers },
+          { label: 'Pending Orders', value: overview.stats.pendingOrders ?? 0 },
           { label: 'Active Claim QRs', value: overview.stats.activeCodes },
           { label: 'Flowers Stamped', value: overview.stats.totalStampsGiven },
           { label: 'Full Bouquets (6/6)', value: overview.stats.completedBlooms },
@@ -1094,221 +1270,631 @@ export function AdminPanel({ onSettingsUpdated }) {
         </div>
       )}
 
-      {/* TAB 2: CUSTOMERS */}
-      {tab === 'customers' && (
-        <div className="brand-card no-print" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-            <div style={{ position: 'relative', flex: 1 }}>
-              <Search
-                size={16}
-                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--taupe)' }}
-              />
-              <input
-                className="input-field"
-                style={{ paddingLeft: '36px' }}
-                placeholder="Search customer name, phone, or @handle..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </div>
+      {/* TAB 2: CUSTOMERS & ORDER CHECKLIST */}
+      {tab === 'customers' && (() => {
+        const tomorrowDate = new Date();
+        tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+        const tomorrowStr = toLocalYmd(tomorrowDate);
 
-          <div style={{ display: 'grid', gap: '12px' }}>
-            {filteredCustomers.length === 0 && (
-              <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '18px' }}>
-                No customers found.
+        const sortOrders = (orders = []) =>
+          [...orders].sort((a, b) => {
+            if (Boolean(a.done) !== Boolean(b.done)) return a.done ? 1 : -1;
+            const da = a.deadline || '9999-12-31';
+            const db = b.deadline || '9999-12-31';
+            return da.localeCompare(db);
+          });
+
+        const displayedCustomers = filteredCustomers.filter((c) => {
+          const orders = c.orders || [];
+          const pending = orders.filter((o) => !o.done);
+          if (customerFilter === 'pending') return pending.length > 0;
+          if (customerFilter === 'urgent') {
+            return pending.some((o) => o.deadline && o.deadline <= tomorrowStr);
+          }
+          return true;
+        });
+
+        const allPendingQueue = (overview.customers || [])
+          .flatMap((c) =>
+            (c.orders || [])
+              .filter((o) => !o.done)
+              .map((o) => ({ customer: c, order: o }))
+          )
+          .filter(({ customer, order }) => {
+            const q = searchQuery.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              customer.name.toLowerCase().includes(q) ||
+              customer.phone.toLowerCase().includes(q) ||
+              order.item.toLowerCase().includes(q)
+            );
+          })
+          .sort((a, b) => {
+            const da = a.order.deadline || '9999-12-31';
+            const db = b.order.deadline || '9999-12-31';
+            return da.localeCompare(db);
+          });
+
+        return (
+          <div className="brand-card no-print" style={{ padding: '20px' }}>
+            {/* Search + Add Customer Toggle */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+              <div style={{ position: 'relative', flex: '1 1 220px' }}>
+                <Search
+                  size={16}
+                  style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--taupe)' }}
+                />
+                <input
+                  className="input-field"
+                  style={{ paddingLeft: '36px' }}
+                  placeholder="Search customer, phone, or order..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
               </div>
+              <button
+                type="button"
+                className={showAddCustomer ? 'btn-primary' : 'btn-sage'}
+                style={{ padding: '10px 14px', fontSize: '0.83rem' }}
+                onClick={() => setShowAddCustomer((v) => !v)}
+              >
+                <UserPlus size={15} />
+                {showAddCustomer ? 'Close' : 'Add Customer'}
+              </button>
+            </div>
+
+            {/* Quick Add Customer Form */}
+            {showAddCustomer && (
+              <form
+                onSubmit={handleAddCustomer}
+                style={{
+                  background: '#F4EDE1',
+                  border: '1px solid var(--kraft-border)',
+                  borderRadius: '14px',
+                  padding: '12px',
+                  marginBottom: '14px',
+                  display: 'grid',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--espresso)' }}>
+                  New Customer (for tracking orders &amp; deadlines)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                  <input
+                    className="input-field"
+                    style={{ padding: '8px 11px', fontSize: '0.84rem' }}
+                    placeholder="Customer Name *"
+                    value={newCustName}
+                    onChange={(e) => setNewCustName(e.target.value)}
+                    required
+                  />
+                  <input
+                    type="tel"
+                    className="input-field"
+                    style={{ padding: '8px 11px', fontSize: '0.84rem' }}
+                    placeholder="Mobile Number *"
+                    value={newCustPhone}
+                    onChange={(e) => setNewCustPhone(e.target.value)}
+                    required
+                  />
+                  <input
+                    className="input-field"
+                    style={{ padding: '8px 11px', fontSize: '0.84rem' }}
+                    placeholder="FB / IG Handle (optional)"
+                    value={newCustSocial}
+                    onChange={(e) => setNewCustSocial(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="btn-primary" style={{ padding: '9px 14px', fontSize: '0.83rem' }}>
+                  <Plus size={15} />
+                  Save Customer
+                </button>
+              </form>
             )}
 
-            {filteredCustomers.map((c) => {
-              const count = c.stamps.length;
-              const isFull = count >= 6;
-              return (
-                <div
-                  key={c.phone}
-                  style={{
-                    background: '#F9F5ED',
-                    border: `1px solid ${isFull ? 'var(--gold)' : 'var(--kraft-border)'}`,
-                    borderRadius: '16px',
-                    padding: '14px',
-                  }}
+            {/* View Switch + Filter Pills */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+                marginBottom: '14px',
+                paddingBottom: '10px',
+                borderBottom: '1px dashed var(--kraft-border)',
+              }}
+            >
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={customerViewMode === 'by-customer' ? 'btn-primary' : 'btn-outline'}
+                  style={{ padding: '5px 11px', fontSize: '0.75rem', borderRadius: '999px' }}
+                  onClick={() => setCustomerViewMode('by-customer')}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      gap: '10px',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '1rem' }}>{c.name}</div>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--cocoa)' }}>
-                        {c.phone}
-                        {c.socialHandle ? ` • ${c.socialHandle}` : ''}
-                      </div>
-                      {c.occasionNote && (
-                        <div style={{ fontSize: '0.76rem', color: 'var(--sage)', marginTop: '3px', fontWeight: 600 }}>
-                          Note: {c.occasionNote}
-                        </div>
-                      )}
-                    </div>
+                  By Customer
+                </button>
+                <button
+                  type="button"
+                  className={customerViewMode === 'deadlines' ? 'btn-primary' : 'btn-outline'}
+                  style={{ padding: '5px 11px', fontSize: '0.75rem', borderRadius: '999px' }}
+                  onClick={() => setCustomerViewMode('deadlines')}
+                >
+                  <CalendarClock size={13} />
+                  Deadlines Queue ({allPendingQueue.length})
+                </button>
+              </div>
 
-                    <div style={{ textAlign: 'right' }}>
+              {customerViewMode === 'by-customer' && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {[
+                    { id: 'all', label: 'All' },
+                    { id: 'pending', label: 'Has Orders To Do' },
+                    { id: 'urgent', label: 'Due Soon / Overdue' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={customerFilter === f.id ? 'btn-sage' : 'btn-outline'}
+                      style={{ padding: '4px 10px', fontSize: '0.73rem', borderRadius: '999px' }}
+                      onClick={() => setCustomerFilter(f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {customerViewMode === 'deadlines' ? (
+              <div style={{ display: 'grid', gap: '8px' }}>
+                {allPendingQueue.length === 0 ? (
+                  <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '20px', fontSize: '0.86rem' }}>
+                    Walang pending orders! Lahat ng listed orders ay nagawa na.
+                  </div>
+                ) : (
+                  allPendingQueue.map(({ customer: c, order }) => {
+                    const badge = getDeadlineBadge(order.deadline, order.done);
+                    return (
                       <div
+                        key={order.id}
                         style={{
-                          display: 'inline-flex',
+                          display: 'flex',
+                          justifyContent: 'space-between',
                           alignItems: 'center',
-                          gap: '5px',
-                          background: isFull ? 'var(--gold-soft)' : 'var(--bg-kraft)',
-                          padding: '4px 10px',
-                          borderRadius: '999px',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
+                          gap: '10px',
+                          flexWrap: 'wrap',
+                          padding: '10px 12px',
+                          borderRadius: '13px',
+                          background: '#F9F5ED',
+                          border: `1px solid ${badge.urgency <= 1 ? badge.border : 'var(--kraft-border)'}`,
                         }}
                       >
-                        <Sparkles size={13} />
-                        {count} / 6
-                      </div>
-                      {c.rewardVoucher && (
-                        <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#9D6A1A', marginTop: '4px' }}>
-                          Voucher: {c.rewardVoucher}
-                        </div>
-                      )}
-                      {count >= 3 && (
-                        <div
+                        <label
                           style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            color: c.miniRewardClaimed ? 'var(--sage)' : '#5D483A',
-                            marginTop: '3px',
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '10px',
+                            cursor: 'pointer',
+                            flex: '1 1 200px',
                           }}
                         >
-                          {c.miniRewardClaimed
-                            ? `3rd Mini Claimed${c.miniRewardClaimedAt ? ` (${formatShortDate(c.miniRewardClaimedAt)})` : ''}`
-                            : c.miniRewardVoucher
-                              ? `3rd Mini Ready: ${c.miniRewardVoucher}`
-                              : '3rd Mini Ready'}
-                        </div>
-                      )}
-                      {(c.rewardExpiresAt || c.cardExpiresAt) && (
-                        <div style={{ fontSize: '0.71rem', color: 'var(--cocoa)', marginTop: '3px' }}>
-                          {isFull && c.rewardExpiresAt
-                            ? `Reward valid until ${formatShortDate(c.rewardExpiresAt)}`
-                            : c.cardExpiresAt
-                              ? `Card valid until ${formatShortDate(c.cardExpiresAt)}`
-                              : ''}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(order.done)}
+                            onChange={() => handleToggleOrder(c.phone, order)}
+                            style={{ width: '17px', height: '17px', marginTop: '2px', accentColor: 'var(--sage)', cursor: 'pointer' }}
+                          />
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--espresso)' }}>
+                              {order.item}
+                            </div>
+                            <div style={{ fontSize: '0.77rem', color: 'var(--cocoa)', marginTop: '2px' }}>
+                              For <strong>{c.name}</strong> ({c.phone})
+                            </div>
+                          </div>
+                        </label>
 
-                  {/* Quick Stamp Controls */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                      marginTop: '12px',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {!isFull ? (
-                      <>
-                        <input
-                          className="input-field"
-                          style={{ flex: '1 1 160px', padding: '8px 11px', fontSize: '0.83rem' }}
-                          placeholder="Order note (optional)"
-                          value={manualNoteByPhone[c.phone] || ''}
-                          onChange={(e) =>
-                            setManualNoteByPhone((prev) => ({ ...prev, [c.phone]: e.target.value }))
-                          }
-                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span
+                            style={{
+                              fontSize: '0.71rem',
+                              fontWeight: 700,
+                              padding: '3px 9px',
+                              borderRadius: '999px',
+                              background: badge.bg,
+                              color: badge.color,
+                              border: `1px solid ${badge.border}`,
+                            }}
+                          >
+                            {badge.label}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '5px 7px', color: 'var(--danger)' }}
+                            onClick={() => handleDeleteOrder(c.phone, order)}
+                            title="Remove order"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: '12px' }}>
+                {displayedCustomers.length === 0 && (
+                  <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '18px' }}>
+                    No customers found. Click <strong>Add Customer</strong> above to add one!
+                  </div>
+                )}
+
+                {displayedCustomers.map((c) => {
+                  const count = c.stamps.length;
+                  const isFull = count >= 6;
+                  const orders = sortOrders(c.orders || []);
+                  const pendingCount = orders.filter((o) => !o.done).length;
+                  const draft = orderDraftByPhone[c.phone] || { item: '', deadline: '' };
+
+                  return (
+                    <div
+                      key={c.phone}
+                      style={{
+                        background: '#F9F5ED',
+                        border: `1px solid ${isFull ? 'var(--gold)' : 'var(--kraft-border)'}`,
+                        borderRadius: '16px',
+                        padding: '14px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          gap: '10px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 700, fontSize: '1rem' }}>{c.name}</span>
+                            {orders.length > 0 && (
+                              <span
+                                style={{
+                                  fontSize: '0.69rem',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  background: pendingCount > 0 ? '#FDF3DC' : 'var(--sage-soft)',
+                                  color: pendingCount > 0 ? '#9D6A1A' : '#3F5234',
+                                  border: `1px solid ${pendingCount > 0 ? '#E1BD75' : '#A6BA96'}`,
+                                }}
+                              >
+                                {pendingCount > 0 ? `${pendingCount} to make` : 'All orders done'}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '0.82rem', color: 'var(--cocoa)' }}>
+                            {c.phone}
+                            {c.socialHandle ? ` • ${c.socialHandle}` : ''}
+                          </div>
+                          {c.occasionNote && (
+                            <div style={{ fontSize: '0.76rem', color: 'var(--sage)', marginTop: '3px', fontWeight: 600 }}>
+                              Note: {c.occasionNote}
+                            </div>
+                          )}
+                        </div>
+
+                        <div style={{ textAlign: 'right' }}>
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              background: isFull ? 'var(--gold-soft)' : 'var(--bg-kraft)',
+                              padding: '4px 10px',
+                              borderRadius: '999px',
+                              fontSize: '0.8rem',
+                              fontWeight: 700,
+                            }}
+                          >
+                            <Sparkles size={13} />
+                            {count} / 6
+                          </div>
+                          {c.rewardVoucher && (
+                            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#9D6A1A', marginTop: '4px' }}>
+                              Voucher: {c.rewardVoucher}
+                            </div>
+                          )}
+                          {count >= 3 && (
+                            <div
+                              style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                color: c.miniRewardClaimed ? 'var(--sage)' : '#5D483A',
+                                marginTop: '3px',
+                              }}
+                            >
+                              {c.miniRewardClaimed
+                                ? `3rd Mini Claimed${c.miniRewardClaimedAt ? ` (${formatShortDate(c.miniRewardClaimedAt)})` : ''}`
+                                : c.miniRewardVoucher
+                                  ? `3rd Mini Ready: ${c.miniRewardVoucher}`
+                                  : '3rd Mini Ready'}
+                            </div>
+                          )}
+                          {(c.rewardExpiresAt || c.cardExpiresAt) && (
+                            <div style={{ fontSize: '0.71rem', color: 'var(--cocoa)', marginTop: '3px' }}>
+                              {isFull && c.rewardExpiresAt
+                                ? `Reward valid until ${formatShortDate(c.rewardExpiresAt)}`
+                                : c.cardExpiresAt
+                                  ? `Card valid until ${formatShortDate(c.cardExpiresAt)}`
+                                  : ''}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Orders Checklist & Deadline per Customer */}
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          padding: '10px 11px',
+                          borderRadius: '13px',
+                          background: '#FFFFFF',
+                          border: '1px solid var(--kraft-hairline)',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            color: 'var(--taupe)',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.07em',
+                            marginBottom: '8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                          }}
+                        >
+                          <CalendarClock size={13} />
+                          Order List &amp; Checklist
+                        </div>
+
+                        <form
+                          onSubmit={(e) => handleAddOrder(e, c.phone)}
+                          style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: orders.length ? '8px' : '0' }}
+                        >
+                          <input
+                            className="input-field"
+                            style={{ flex: '1 1 160px', padding: '7px 10px', fontSize: '0.81rem' }}
+                            placeholder="List order (e.g. 1 Sunflower + 3 Roses)"
+                            value={draft.item}
+                            onChange={(e) =>
+                              setOrderDraftByPhone((prev) => ({
+                                ...prev,
+                                [c.phone]: { ...draft, item: e.target.value },
+                              }))
+                            }
+                          />
+                          <input
+                            type="date"
+                            className="input-field"
+                            style={{ width: '142px', padding: '7px 9px', fontSize: '0.79rem' }}
+                            title="Deadline date"
+                            value={draft.deadline}
+                            onChange={(e) =>
+                              setOrderDraftByPhone((prev) => ({
+                                ...prev,
+                                [c.phone]: { ...draft, deadline: e.target.value },
+                              }))
+                            }
+                          />
+                          <button
+                            type="submit"
+                            className="btn-primary"
+                            style={{ padding: '7px 12px', fontSize: '0.79rem' }}
+                          >
+                            <Plus size={14} />
+                            Add Order
+                          </button>
+                        </form>
+
+                        {orders.length > 0 && (
+                          <div style={{ display: 'grid', gap: '6px' }}>
+                            {orders.map((order) => {
+                              const badge = getDeadlineBadge(order.deadline, order.done);
+                              return (
+                                <div
+                                  key={order.id}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    flexWrap: 'wrap',
+                                    padding: '7px 9px',
+                                    borderRadius: '10px',
+                                    background: order.done ? '#F5F7F3' : '#FAF6EE',
+                                    border: `1px solid ${order.done ? '#CFDDC4' : badge.urgency <= 1 ? badge.border : 'var(--kraft-hairline)'}`,
+                                  }}
+                                >
+                                  <label
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '8px',
+                                      cursor: 'pointer',
+                                      flex: '1 1 170px',
+                                    }}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(order.done)}
+                                      onChange={() => handleToggleOrder(c.phone, order)}
+                                      style={{ width: '16px', height: '16px', accentColor: 'var(--sage)', cursor: 'pointer' }}
+                                    />
+                                    <span
+                                      style={{
+                                        fontSize: '0.83rem',
+                                        fontWeight: 600,
+                                        color: order.done ? 'var(--cocoa)' : 'var(--espresso)',
+                                        textDecoration: order.done ? 'line-through' : 'none',
+                                        opacity: order.done ? 0.78 : 1,
+                                      }}
+                                    >
+                                      {order.item}
+                                    </span>
+                                  </label>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <span
+                                      style={{
+                                        fontSize: '0.69rem',
+                                        fontWeight: 700,
+                                        padding: '2px 8px',
+                                        borderRadius: '999px',
+                                        background: badge.bg,
+                                        color: badge.color,
+                                        border: `1px solid ${badge.border}`,
+                                      }}
+                                    >
+                                      {badge.label}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteOrder(c.phone, order)}
+                                      title="Delete order"
+                                      style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        color: 'var(--danger)',
+                                        cursor: 'pointer',
+                                        padding: '3px',
+                                        display: 'inline-flex',
+                                      }}
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Quick Stamp Controls */}
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                          marginTop: '12px',
+                          alignItems: 'center',
+                        }}
+                      >
+                        {!isFull ? (
+                          <>
+                            <input
+                              className="input-field"
+                              style={{ flex: '1 1 160px', padding: '8px 11px', fontSize: '0.83rem' }}
+                              placeholder="Order note (optional)"
+                              value={manualNoteByPhone[c.phone] || ''}
+                              onChange={(e) =>
+                                setManualNoteByPhone((prev) => ({ ...prev, [c.phone]: e.target.value }))
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="btn-sage"
+                              style={{ padding: '8px 13px', fontSize: '0.82rem' }}
+                              onClick={() => handleManualStamp(c.phone)}
+                            >
+                              <Plus size={14} />
+                              +1 Flower Stamp
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            style={{ padding: '9px 14px', fontSize: '0.84rem', background: '#B67721' }}
+                            onClick={() => handleRedeem(c.phone)}
+                          >
+                            <Gift size={15} />
+                            Redeem 6/6 Reward & Start New Flower
+                          </button>
+                        )}
+
+                        {count >= 3 && !c.miniRewardClaimed && (
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{
+                              padding: '8px 12px',
+                              fontSize: '0.8rem',
+                              borderColor: '#8DA37D',
+                              color: '#3F5234',
+                              background: '#EDF3E8',
+                            }}
+                            onClick={() => handleClaimMini(c)}
+                          >
+                            <Gift size={13} />
+                            Mark Mini-Freebie Claimed
+                          </button>
+                        )}
+
+                        {count >= 3 && c.miniRewardClaimed && (
+                          <span
+                            className="pill-badge"
+                            style={{
+                              background: 'var(--sage-soft)',
+                              border: '1px solid #A6BA96',
+                              color: '#3F5234',
+                              fontSize: '0.74rem',
+                              padding: '6px 10px',
+                            }}
+                          >
+                            <Check size={12} />
+                            Mini-Freebie Claimed
+                          </span>
+                        )}
+
+                        {count > 0 && (
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '8px 11px', fontSize: '0.8rem' }}
+                            onClick={() => handleUndoStamp(c.phone)}
+                          >
+                            <RotateCcw size={13} />
+                            Undo Last
+                          </button>
+                        )}
+
                         <button
                           type="button"
-                          className="btn-sage"
-                          style={{ padding: '8px 13px', fontSize: '0.82rem' }}
-                          onClick={() => handleManualStamp(c.phone)}
+                          className="btn-outline"
+                          style={{ padding: '8px 10px', fontSize: '0.8rem', color: 'var(--danger)' }}
+                          onClick={() => handleDeleteCustomer(c)}
+                          title="Delete customer"
                         >
-                          <Plus size={14} />
-                          +1 Flower Stamp
+                          <Trash2 size={13} />
                         </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        style={{ padding: '9px 14px', fontSize: '0.84rem', background: '#B67721' }}
-                        onClick={() => handleRedeem(c.phone)}
-                      >
-                        <Gift size={15} />
-                        Redeem 6/6 Reward & Start New Flower
-                      </button>
-                    )}
-
-                    {count >= 3 && !c.miniRewardClaimed && (
-                      <button
-                        type="button"
-                        className="btn-outline"
-                        style={{
-                          padding: '8px 12px',
-                          fontSize: '0.8rem',
-                          borderColor: '#8DA37D',
-                          color: '#3F5234',
-                          background: '#EDF3E8',
-                        }}
-                        onClick={() => handleClaimMini(c)}
-                      >
-                        <Gift size={13} />
-                        Mark Mini-Freebie Claimed
-                      </button>
-                    )}
-
-                    {count >= 3 && c.miniRewardClaimed && (
-                      <span
-                        className="pill-badge"
-                        style={{
-                          background: 'var(--sage-soft)',
-                          border: '1px solid #A6BA96',
-                          color: '#3F5234',
-                          fontSize: '0.74rem',
-                          padding: '6px 10px',
-                        }}
-                      >
-                        <Check size={12} />
-                        Mini-Freebie Claimed
-                      </span>
-                    )}
-
-                    {count > 0 && (
-                      <button
-                        type="button"
-                        className="btn-outline"
-                        style={{ padding: '8px 11px', fontSize: '0.8rem' }}
-                        onClick={() => handleUndoStamp(c.phone)}
-                      >
-                        <RotateCcw size={13} />
-                        Undo Last
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="btn-outline"
-                      style={{ padding: '8px 10px', fontSize: '0.8rem', color: 'var(--danger)' }}
-                      onClick={() => handleDeleteCustomer(c)}
-                      title="Delete customer"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 3: AUDIT RECORDS */}
       {tab === 'audit' && (() => {
@@ -1392,6 +1978,7 @@ export function AdminPanel({ onSettingsUpdated }) {
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 {[
                   { id: 'all', label: 'All' },
+                  { id: 'orders', label: 'Orders' },
                   { id: 'stamps', label: 'Stamps' },
                   { id: 'rewards', label: 'Rewards' },
                   { id: 'codes', label: 'QR Codes' },

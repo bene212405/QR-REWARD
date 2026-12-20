@@ -450,6 +450,10 @@ export async function readDb() {
   if (Array.isArray(db?.customers)) {
     const now = new Date();
     for (const c of db.customers) {
+      if (!Array.isArray(c.orders)) {
+        c.orders = [];
+        changed = true;
+      }
       if (syncCustomerValidity(c, db.settings, now, db)) {
         changed = true;
       }
