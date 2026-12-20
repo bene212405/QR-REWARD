@@ -339,7 +339,7 @@ app.post(
   requireAdmin,
   asyncRoute(async (req, res) => {
     const { orderNote = '', customerHint = '', count = 1 } = req.body || {};
-    const batchSize = Math.min(Math.max(Number(count) || 1, 1), 20);
+    const batchSize = Math.min(Math.max(Number(count) || 1, 1), 36);
     const db = await readDb();
     const created = [];
 

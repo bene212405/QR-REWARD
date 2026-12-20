@@ -250,6 +250,10 @@ body {
   padding: 20px;
 }
 
+.qr-modal-dialog-wide {
+  max-width: 780px;
+}
+
 @media (max-width: 520px) {
   .bulk-print-grid {
     grid-template-columns: 1fr;
@@ -275,7 +279,8 @@ body {
     display: none !important;
   }
   .print-only-slip,
-  .qr-modal-backdrop.print-only-slip {
+  .qr-modal-backdrop.print-only-slip,
+  .qr-modal-backdrop.print-bulk-active {
     position: static !important;
     display: block !important;
     box-shadow: none !important;
@@ -285,7 +290,8 @@ body {
     background: transparent !important;
     backdrop-filter: none !important;
   }
-  .qr-modal-backdrop.print-only-slip .qr-modal-dialog {
+  .qr-modal-backdrop.print-only-slip .qr-modal-dialog,
+  .qr-modal-backdrop.print-bulk-active .qr-modal-dialog {
     max-width: none !important;
     max-height: none !important;
     box-shadow: none !important;

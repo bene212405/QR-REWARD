@@ -323,14 +323,16 @@ export function AdminPanel({ onSettingsUpdated }) {
   // Order QR generator state
   const [orderNote, setOrderNote] = useState('');
   const [customerHint, setCustomerHint] = useState('');
-  const [batchCount, setBatchCount] = useState(1);
+  const [batchCountInput, setBatchCountInput] = useState('1');
   const [codeFilter, setCodeFilter] = useState('all'); // 'all' | 'active' | 'claimed'
   const [codeSearch, setCodeSearch] = useState('');
   const [codePage, setCodePage] = useState(1);
   const [selectedCode, setSelectedCode] = useState(null);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [selectedQrUrl, setSelectedQrUrl] = useState('');
-  const [bulkSelectedCodes, setBulkSelectedCodes] = useState([]);
+  const [printBatchCodes, setPrintBatchCodes] = useState([]);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [printQtyInput, setPrintQtyInput] = useState('9');
   const [bulkPerPage, setBulkPerPage] = useState(9); // 4, 6, or 9 slips per A4 page
   const [bulkQrMap, setBulkQrMap] = useState({});
   const [printMode, setPrintMode] = useState('single'); // 'single' | 'bulk'
@@ -424,9 +426,9 @@ export function AdminPanel({ onSettingsUpdated }) {
   }, [originUrl, adminPin]);
 
   useEffect(() => {
-    if (!originUrl || bulkSelectedCodes.length === 0) return;
+    if (!originUrl || printBatchCodes.length === 0) return;
     let cancelled = false;
-    const missing = bulkSelectedCodes.filter((code) => !bulkQrMap[code]);
+    const missing = printBatchCodes.filter((code) => !bulkQrMap[code]);
     if (missing.length === 0) return;
 
     Promise.all(
@@ -458,7 +460,7 @@ export function AdminPanel({ onSettingsUpdated }) {
     return () => {
       cancelled = true;
     };
-  }, [bulkSelectedCodes, originUrl, bulkQrMap]);
+  }, [printBatchCodes, originUrl, bulkQrMap]);
 
   const openQrModal = (entry) => {
     setSelectedCode(entry);
@@ -466,13 +468,16 @@ export function AdminPanel({ onSettingsUpdated }) {
   };
 
   useEffect(() => {
-    if (!isQrModalOpen) return;
+    if (!isQrModalOpen && !isBulkModalOpen) return;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setIsQrModalOpen(false);
+      if (e.key === 'Escape') {
+        setIsQrModalOpen(false);
+        setIsBulkModalOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isQrModalOpen]);
+  }, [isQrModalOpen, isBulkModalOpen]);
 
   const triggerPrint = (mode) => {
     setPrintMode(mode);
@@ -481,17 +486,25 @@ export function AdminPanel({ onSettingsUpdated }) {
     }, 80);
   };
 
-  const toggleBulkCode = (code) => {
-    setBulkSelectedCodes((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
-    );
+  const pickBestLayout = (count) => {
+    if (count <= 4) return 4;
+    if (count <= 6) return 6;
+    return 9;
   };
 
-  const selectActiveForBulk = (limit = null) => {
+  const openBulkPrintForLatest = (requestedQty) => {
     const activeCodes = (overview?.claimCodes || [])
       .filter((c) => c.status === 'active')
       .map((c) => c.code);
-    setBulkSelectedCodes(limit ? activeCodes.slice(0, limit) : activeCodes);
+    if (activeCodes.length === 0) {
+      showToast('No active QR codes available to print.', 'err');
+      return;
+    }
+    const qty = Math.min(Math.max(Number(requestedQty) || 1, 1), activeCodes.length);
+    const chosen = activeCodes.slice(0, qty);
+    setPrintBatchCodes(chosen);
+    setBulkPerPage(pickBestLayout(chosen.length));
+    setIsBulkModalOpen(true);
   };
 
   const handleLogin = (e) => {
@@ -501,36 +514,28 @@ export function AdminPanel({ onSettingsUpdated }) {
 
   const handleGenerateCode = async (e) => {
     e.preventDefault();
+    const count = Math.min(Math.max(Number(batchCountInput) || 1, 1), 36);
     const res = await fetch('/api/admin/codes', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-admin-pin': adminPin,
       },
-      body: JSON.stringify({ orderNote, customerHint, count: batchCount }),
+      body: JSON.stringify({ orderNote, customerHint, count }),
     });
     if (res.ok) {
       const data = await res.json();
       setOrderNote('');
       setCustomerHint('');
+      setCodePage(1);
       if (data.created?.length === 1 && data.created[0]) {
         openQrModal(data.created[0]);
-      } else if (data.created?.[0]) {
+      } else if (data.created?.length > 1) {
+        const codes = data.created.map((c) => c.code);
         setSelectedCode(data.created[0]);
-      }
-      setCodePage(1);
-      if (data.created?.length > 1) {
-        setBulkSelectedCodes(data.created.map((c) => c.code));
-        if (data.created.length === 9 || data.created.length === 18) {
-          setBulkPerPage(9);
-        } else if (data.created.length === 6 || data.created.length === 12) {
-          setBulkPerPage(6);
-        } else if (data.created.length === 4) {
-          setBulkPerPage(4);
-        }
-      } else if (data.created?.[0]) {
-        const newCode = data.created[0].code;
-        setBulkSelectedCodes((prev) => (prev.includes(newCode) ? prev : [newCode, ...prev]));
+        setPrintBatchCodes(codes);
+        setBulkPerPage(pickBestLayout(codes.length));
+        setIsBulkModalOpen(true);
       }
       showToast(`Generated ${data.created?.length || 1} claim QR code(s).`);
       fetchOverview(adminPin);
@@ -546,7 +551,7 @@ export function AdminPanel({ onSettingsUpdated }) {
       setSelectedCode(null);
       setIsQrModalOpen(false);
     }
-    setBulkSelectedCodes((prev) => prev.filter((c) => c !== code));
+    setPrintBatchCodes((prev) => prev.filter((c) => c !== code));
     showToast(`Deleted code ${code}.`);
     fetchOverview(adminPin);
   };
@@ -941,7 +946,7 @@ export function AdminPanel({ onSettingsUpdated }) {
               Generate a unique single-use QR / link per bouquet delivery so customers can claim 1 flower without cheating.
             </p>
             <form onSubmit={handleGenerateCode} style={{ display: 'grid', gap: '10px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
                 <input
                   className="input-field"
                   placeholder="Order Note (e.g. Lily Fuzzy Bouquet)"
@@ -954,23 +959,35 @@ export function AdminPanel({ onSettingsUpdated }) {
                   value={customerHint}
                   onChange={(e) => setCustomerHint(e.target.value)}
                 />
-                <select
-                  className="input-field"
-                  value={batchCount}
-                  onChange={(e) => setBatchCount(Number(e.target.value))}
-                  aria-label="How many QR codes to generate"
-                >
-                  <option value={1}>1 Claim QR</option>
-                  <option value={4}>4 Claim QRs (1 A4 Sheet)</option>
-                  <option value={6}>6 Claim QRs (1 A4 Sheet)</option>
-                  <option value={9}>9 Claim QRs (1 A4 Landscape)</option>
-                  <option value={18}>18 Claim QRs (2 A4 Landscape)</option>
-                </select>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--cocoa)', whiteSpace: 'nowrap' }}>
+                    How many QRs:
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={36}
+                    className="input-field"
+                    value={batchCountInput}
+                    onChange={(e) => setBatchCountInput(e.target.value)}
+                    onBlur={() => {
+                      const clamped = Math.min(Math.max(Number(batchCountInput) || 1, 1), 36);
+                      setBatchCountInput(String(clamped));
+                    }}
+                    aria-label="How many QR codes to generate"
+                    style={{ width: '90px', textAlign: 'center', fontWeight: 700 }}
+                  />
+                </div>
               </div>
-              <button type="submit" className="btn-sage">
-                <Plus size={16} />
-                Generate {batchCount > 1 ? `${batchCount} One-Time Claim QRs` : 'One-Time Claim QR'}
-              </button>
+              {(() => {
+                const qty = Math.min(Math.max(Number(batchCountInput) || 1, 1), 36);
+                return (
+                  <button type="submit" className="btn-sage">
+                    <Plus size={16} />
+                    {qty > 1 ? `Generate & Print ${qty} Claim QRs` : 'Generate 1 Claim QR'}
+                  </button>
+                );
+              })()}
             </form>
           </div>
 
@@ -1072,10 +1089,10 @@ export function AdminPanel({ onSettingsUpdated }) {
             </div>
           )}
 
-          {/* Bulk Print Sheet (4, 6, or 9 Landscape Cards per A4 Page) */}
-          {(() => {
+          {/* Bulk Print Sheet Popup Modal (4, 6, or 9 Landscape Cards per A4 Page) */}
+          {isBulkModalOpen && (() => {
             const codeById = new Map((overview.claimCodes || []).map((c) => [c.code, c]));
-            const bulkItems = bulkSelectedCodes.map((code) => codeById.get(code)).filter(Boolean);
+            const bulkItems = printBatchCodes.map((code) => codeById.get(code)).filter(Boolean);
             const bulkPages = [];
             for (let i = 0; i < bulkItems.length; i += bulkPerPage) {
               bulkPages.push(bulkItems.slice(i, i + bulkPerPage));
@@ -1083,108 +1100,127 @@ export function AdminPanel({ onSettingsUpdated }) {
             const isCompact = bulkPerPage >= 6;
 
             return (
-              <div className={`brand-card ${printMode === 'bulk' && bulkItems.length > 0 ? 'print-bulk-active' : 'no-print'}`} style={{ padding: '18px' }}>
+              <div
+                className={`qr-modal-backdrop ${printMode === 'bulk' && bulkItems.length > 0 ? 'print-bulk-active' : 'no-print'}`}
+                onClick={() => setIsBulkModalOpen(false)}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Bulk Print A4 Sheet"
+              >
                 <div
-                  className="no-print"
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '10px',
-                    flexWrap: 'wrap',
-                    marginBottom: bulkItems.length > 0 ? '14px' : '0',
-                  }}
+                  className="brand-card qr-modal-dialog qr-modal-dialog-wide bloom-pop"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '0.98rem' }}>
-                      <LayoutGrid size={16} color="var(--sage)" />
-                      <span>Bulk Print Sheet (A4 Landscape Cards)</span>
+                  <div
+                    className="no-print"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '10px',
+                      flexWrap: 'wrap',
+                      marginBottom: '12px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '1rem' }}>
+                        <LayoutGrid size={16} color="var(--sage)" />
+                        <span>Bulk Print Sheet ({bulkItems.length} cards)</span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--cocoa)', marginTop: '2px' }}>
+                        {bulkPages.length} A4 page(s) •{' '}
+                        {bulkPerPage === 9 ? '9/A4 Landscape 3×3' : bulkPerPage === 6 ? '6/A4 Portrait 2×3' : '4/A4 Portrait 2×2'}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--cocoa)', marginTop: '2px' }}>
-                      {bulkItems.length > 0
-                        ? `${bulkItems.length} card(s) selected • ${bulkPages.length} A4 page(s) (${bulkPerPage === 9 ? '9/A4 Landscape 3×3' : bulkPerPage === 6 ? '6/A4 Portrait 2×3' : '4/A4 Portrait 2×2'})`
-                        : 'Select claim codes below or generate a batch to print 4, 6, or 9 landscape cards on A4.'}
-                    </div>
-                  </div>
 
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <button
-                      type="button"
-                      className={bulkPerPage === 4 ? 'btn-primary' : 'btn-outline'}
-                      style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '999px' }}
-                      onClick={() => setBulkPerPage(4)}
-                    >
-                      4 / A4
-                    </button>
-                    <button
-                      type="button"
-                      className={bulkPerPage === 6 ? 'btn-primary' : 'btn-outline'}
-                      style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '999px' }}
-                      onClick={() => setBulkPerPage(6)}
-                    >
-                      6 / A4
-                    </button>
-                    <button
-                      type="button"
-                      className={bulkPerPage === 9 ? 'btn-primary' : 'btn-outline'}
-                      style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '999px' }}
-                      onClick={() => setBulkPerPage(9)}
-                    >
-                      9 / A4 (3×3)
-                    </button>
-                    {bulkItems.length > 0 && (
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                       <button
                         type="button"
-                        className="btn-sage"
-                        style={{ padding: '7px 13px', fontSize: '0.8rem' }}
-                        onClick={() => triggerPrint('bulk')}
+                        className={bulkPerPage === 4 ? 'btn-primary' : 'btn-outline'}
+                        style={{ padding: '5px 10px', fontSize: '0.74rem', borderRadius: '999px' }}
+                        onClick={() => setBulkPerPage(4)}
                       >
-                        <Printer size={14} />
-                        Print A4 Sheet ({bulkItems.length})
+                        4 / A4
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        className={bulkPerPage === 6 ? 'btn-primary' : 'btn-outline'}
+                        style={{ padding: '5px 10px', fontSize: '0.74rem', borderRadius: '999px' }}
+                        onClick={() => setBulkPerPage(6)}
+                      >
+                        6 / A4
+                      </button>
+                      <button
+                        type="button"
+                        className={bulkPerPage === 9 ? 'btn-primary' : 'btn-outline'}
+                        style={{ padding: '5px 10px', fontSize: '0.74rem', borderRadius: '999px' }}
+                        onClick={() => setBulkPerPage(9)}
+                      >
+                        9 / A4 (3×3)
+                      </button>
+                      {bulkItems.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn-sage"
+                          style={{ padding: '7px 13px', fontSize: '0.8rem' }}
+                          onClick={() => triggerPrint('bulk')}
+                        >
+                          <Printer size={14} />
+                          Print A4 Sheet ({bulkItems.length})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        style={{ padding: '6px 9px' }}
+                        onClick={() => setIsBulkModalOpen(false)}
+                        aria-label="Close print preview"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                {bulkItems.length > 0 && (
-                  <div style={{ display: 'grid', gap: '16px' }}>
-                    {bulkPages.map((pageSlips, pageIdx) => (
-                      <div key={pageIdx} className="bulk-page-sheet">
-                        {bulkPages.length > 1 && (
-                          <div
-                            className="no-print"
-                            style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              color: 'var(--taupe)',
-                              marginBottom: '6px',
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.08em',
-                            }}
-                          >
-                            A4 Page {pageIdx + 1} of {bulkPages.length}
+                  {bulkItems.length > 0 && (
+                    <div style={{ display: 'grid', gap: '16px' }}>
+                      {bulkPages.map((pageSlips, pageIdx) => (
+                        <div key={pageIdx} className="bulk-page-sheet">
+                          {bulkPages.length > 1 && (
+                            <div
+                              className="no-print"
+                              style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                color: 'var(--taupe)',
+                                marginBottom: '6px',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.08em',
+                              }}
+                            >
+                              A4 Page {pageIdx + 1} of {bulkPages.length}
+                            </div>
+                          )}
+                          <div className={`bulk-print-grid bulk-print-grid-${bulkPerPage}`}>
+                            {pageSlips.map((entry) => (
+                              <LandscapeThankYouCard
+                                key={entry.code}
+                                entry={entry}
+                                qrDataUrl={bulkQrMap[entry.code]}
+                                settings={overview.settings}
+                                compact={isCompact}
+                              />
+                            ))}
                           </div>
-                        )}
-                        <div className={`bulk-print-grid bulk-print-grid-${bulkPerPage}`}>
-                          {pageSlips.map((entry) => (
-                            <LandscapeThankYouCard
-                              key={entry.code}
-                              entry={entry}
-                              qrDataUrl={bulkQrMap[entry.code]}
-                              settings={overview.settings}
-                              compact={isCompact}
-                            />
-                          ))}
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })()}
 
-          {/* Claim Codes History (Searchable + Paginated) */}
+          {/* Claim Codes History (Searchable + Paginated, Zero Checkboxes) */}
           {(() => {
             const allCodes = overview.claimCodes || [];
             const activeCount = allCodes.filter((c) => c.status === 'active').length;
@@ -1244,6 +1280,51 @@ export function AdminPanel({ onSettingsUpdated }) {
                   </div>
                 </div>
 
+                {/* Clean Quick Print by Quantity (Latest Active QRs) */}
+                {activeCount > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: '10px',
+                      padding: '8px 10px',
+                      borderRadius: '12px',
+                      background: '#F4EDE1',
+                      border: '1px solid var(--kraft-hairline)',
+                      fontSize: '0.78rem',
+                      color: 'var(--espresso)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+                      <Printer size={14} color="var(--sage)" />
+                      <span>Print latest active QRs:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={activeCount}
+                        className="input-field"
+                        value={printQtyInput}
+                        onChange={(e) => setPrintQtyInput(e.target.value)}
+                        style={{ width: '68px', padding: '5px 8px', fontSize: '0.8rem', textAlign: 'center', fontWeight: 700 }}
+                        aria-label="Number of active QRs to print"
+                      />
+                      <span style={{ fontSize: '0.72rem', color: 'var(--cocoa)' }}>of {activeCount} active</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ padding: '6px 12px', fontSize: '0.77rem' }}
+                      onClick={() => openBulkPrintForLatest(printQtyInput)}
+                    >
+                      <LayoutGrid size={13} />
+                      Print A4 Sheet
+                    </button>
+                  </div>
+                )}
+
                 {/* Search Box for QR Codes */}
                 <div style={{ position: 'relative', marginBottom: '10px' }}>
                   <Search
@@ -1262,64 +1343,6 @@ export function AdminPanel({ onSettingsUpdated }) {
                   />
                 </div>
 
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    marginBottom: '12px',
-                    paddingBottom: '10px',
-                    borderBottom: '1px dashed var(--kraft-border)',
-                    fontSize: '0.74rem',
-                    color: 'var(--cocoa)',
-                  }}
-                >
-                  <span>Bulk Print Select:</span>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                    onClick={() => selectActiveForBulk(4)}
-                  >
-                    Top 4 Active
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                    onClick={() => selectActiveForBulk(6)}
-                  >
-                    Top 6 Active
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                    onClick={() => selectActiveForBulk(9)}
-                  >
-                    Top 9 Active
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                    onClick={() => selectActiveForBulk(null)}
-                  >
-                    All Active
-                  </button>
-                  {bulkSelectedCodes.length > 0 && (
-                    <button
-                      type="button"
-                      className="btn-outline"
-                      style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                      onClick={() => setBulkSelectedCodes([])}
-                    >
-                      Clear ({bulkSelectedCodes.length})
-                    </button>
-                  )}
-                </div>
-
                 <div style={{ display: 'grid', gap: '7px' }}>
                   {pagedCodes.length === 0 && (
                     <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '16px', fontSize: '0.84rem' }}>
@@ -1329,7 +1352,6 @@ export function AdminPanel({ onSettingsUpdated }) {
 
                   {pagedCodes.map((entry) => {
                     const isActive = entry.status === 'active';
-                    const isBulkChecked = bulkSelectedCodes.includes(entry.code);
                     return (
                       <div
                         key={entry.code}
@@ -1342,16 +1364,9 @@ export function AdminPanel({ onSettingsUpdated }) {
                           padding: '9px 11px',
                           borderRadius: '12px',
                           background: isQrModalOpen && selectedCode?.code === entry.code ? 'var(--bg-kraft)' : '#F8F4EC',
-                          border: `1px solid ${isBulkChecked ? 'var(--sage)' : 'var(--kraft-border)'}`,
+                          border: '1px solid var(--kraft-border)',
                         }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={isBulkChecked}
-                          onChange={() => toggleBulkCode(entry.code)}
-                          title="Include in A4 Bulk Print Sheet"
-                          style={{ width: '16px', height: '16px', accentColor: 'var(--sage)', cursor: 'pointer' }}
-                        />
                         <div style={{ cursor: 'pointer', flex: 1, minWidth: '140px' }} onClick={() => openQrModal(entry)}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                             <strong style={{ letterSpacing: '0.05em', fontSize: '0.9rem' }}>{entry.code}</strong>
