@@ -230,6 +230,26 @@ body {
   page-break-inside: avoid;
 }
 
+.qr-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(45, 34, 28, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.qr-modal-dialog {
+  width: 100%;
+  max-width: 470px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 20px;
+}
+
 @media (max-width: 520px) {
   .bulk-print-grid {
     grid-template-columns: 1fr;
@@ -254,8 +274,20 @@ body {
   .no-print {
     display: none !important;
   }
-  .print-only-slip {
+  .print-only-slip,
+  .qr-modal-backdrop.print-only-slip {
+    position: static !important;
     display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+  .qr-modal-backdrop.print-only-slip .qr-modal-dialog {
+    max-width: none !important;
+    max-height: none !important;
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;

@@ -3,9 +3,12 @@ import QRCode from 'qrcode';
 import {
   CalendarClock,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Copy,
   Download,
+  Eye,
   Gift,
   LayoutGrid,
   Lock,
@@ -19,6 +22,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 function formatValidityShort(days) {
   const n = Number(days ?? 365);
@@ -321,7 +325,10 @@ export function AdminPanel({ onSettingsUpdated }) {
   const [customerHint, setCustomerHint] = useState('');
   const [batchCount, setBatchCount] = useState(1);
   const [codeFilter, setCodeFilter] = useState('all'); // 'all' | 'active' | 'claimed'
+  const [codeSearch, setCodeSearch] = useState('');
+  const [codePage, setCodePage] = useState(1);
   const [selectedCode, setSelectedCode] = useState(null);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [selectedQrUrl, setSelectedQrUrl] = useState('');
   const [bulkSelectedCodes, setBulkSelectedCodes] = useState([]);
   const [bulkPerPage, setBulkPerPage] = useState(9); // 4, 6, or 9 slips per A4 page
@@ -453,6 +460,20 @@ export function AdminPanel({ onSettingsUpdated }) {
     };
   }, [bulkSelectedCodes, originUrl, bulkQrMap]);
 
+  const openQrModal = (entry) => {
+    setSelectedCode(entry);
+    setIsQrModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isQrModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsQrModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isQrModalOpen]);
+
   const triggerPrint = (mode) => {
     setPrintMode(mode);
     setTimeout(() => {
@@ -492,9 +513,12 @@ export function AdminPanel({ onSettingsUpdated }) {
       const data = await res.json();
       setOrderNote('');
       setCustomerHint('');
-      if (data.created?.[0]) {
+      if (data.created?.length === 1 && data.created[0]) {
+        openQrModal(data.created[0]);
+      } else if (data.created?.[0]) {
         setSelectedCode(data.created[0]);
       }
+      setCodePage(1);
       if (data.created?.length > 1) {
         setBulkSelectedCodes(data.created.map((c) => c.code));
         if (data.created.length === 9 || data.created.length === 18) {
@@ -518,7 +542,10 @@ export function AdminPanel({ onSettingsUpdated }) {
       method: 'DELETE',
       headers: { 'x-admin-pin': adminPin },
     });
-    if (selectedCode?.code === code) setSelectedCode(null);
+    if (selectedCode?.code === code) {
+      setSelectedCode(null);
+      setIsQrModalOpen(false);
+    }
     setBulkSelectedCodes((prev) => prev.filter((c) => c !== code));
     showToast(`Deleted code ${code}.`);
     fetchOverview(adminPin);
@@ -947,47 +974,100 @@ export function AdminPanel({ onSettingsUpdated }) {
             </form>
           </div>
 
-          {/* Selected Claim QR & Printable Thank-You Card (Landscape) */}
-          {selectedCode && (
-            <div className={`brand-card ${printMode === 'single' ? 'print-only-slip' : 'no-print'}`} style={{ padding: '20px' }}>
-              <div style={{ maxWidth: '410px', margin: '0 auto' }}>
-                <LandscapeThankYouCard
-                  entry={selectedCode}
-                  qrDataUrl={selectedQrUrl}
-                  settings={overview.settings}
-                />
-              </div>
-
+          {/* QR Preview Popup Modal */}
+          {isQrModalOpen && selectedCode && (
+            <div
+              className={`qr-modal-backdrop ${printMode === 'single' ? 'print-only-slip' : 'no-print'}`}
+              onClick={() => setIsQrModalOpen(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`QR Preview for ${selectedCode.code}`}
+            >
               <div
-                className="no-print"
-                style={{
-                  display: 'flex',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                  justifyContent: 'center',
-                  marginTop: '14px',
-                }}
+                className="brand-card qr-modal-dialog bloom-pop"
+                onClick={(e) => e.stopPropagation()}
               >
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => copyText(messengerMsg, 'msg')}
+                <div
+                  className="no-print"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                    marginBottom: '12px',
+                  }}
                 >
-                  {copiedId === 'msg' ? <Check size={15} /> : <Copy size={15} />}
-                  {copiedId === 'msg' ? 'Copied Message!' : 'Copy Messenger Invite'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => downloadDataUrl(selectedQrUrl, `fuzzmade-claim-${selectedCode.code}.png`)}
+                  <div>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--taupe)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                      Thank-You QR Card
+                    </div>
+                    <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--espresso)' }}>
+                      {selectedCode.code}{' '}
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          marginLeft: '4px',
+                          background: selectedCode.status === 'active' ? 'var(--sage-soft)' : '#EAE3D8',
+                          color: selectedCode.status === 'active' ? 'var(--sage)' : 'var(--cocoa)',
+                        }}
+                      >
+                        {selectedCode.status === 'active' ? 'ACTIVE' : 'CLAIMED'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    style={{ padding: '6px 9px' }}
+                    onClick={() => setIsQrModalOpen(false)}
+                    aria-label="Close popup"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div style={{ maxWidth: '410px', margin: '0 auto' }}>
+                  <LandscapeThankYouCard
+                    entry={selectedCode}
+                    qrDataUrl={selectedQrUrl}
+                    settings={overview.settings}
+                  />
+                </div>
+
+                <div
+                  className="no-print"
+                  style={{
+                    display: 'flex',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    marginTop: '14px',
+                  }}
                 >
-                  <Download size={15} />
-                  Download QR PNG
-                </button>
-                <button type="button" className="btn-outline" onClick={() => triggerPrint('single')}>
-                  <Printer size={15} />
-                  Print Thank-You Card
-                </button>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => copyText(messengerMsg, 'msg')}
+                  >
+                    {copiedId === 'msg' ? <Check size={15} /> : <Copy size={15} />}
+                    {copiedId === 'msg' ? 'Copied Message!' : 'Copy Messenger Invite'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => downloadDataUrl(selectedQrUrl, `fuzzmade-claim-${selectedCode.code}.png`)}
+                  >
+                    <Download size={15} />
+                    Download PNG
+                  </button>
+                  <button type="button" className="btn-outline" onClick={() => triggerPrint('single')}>
+                    <Printer size={15} />
+                    Print Card
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1104,169 +1184,271 @@ export function AdminPanel({ onSettingsUpdated }) {
             );
           })()}
 
-          {/* Claim Codes History */}
-          <div className="brand-card no-print" style={{ padding: '18px' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '8px',
-                flexWrap: 'wrap',
-                marginBottom: '10px',
-              }}
-            >
-              <h4 style={{ margin: 0, fontSize: '0.96rem' }}>Recent Order Claim Codes</h4>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'active', label: 'Active' },
-                  { id: 'claimed', label: 'Claimed' },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={codeFilter === f.id ? 'btn-primary' : 'btn-outline'}
-                    style={{ padding: '4px 10px', fontSize: '0.74rem', borderRadius: '999px' }}
-                    onClick={() => setCodeFilter(f.id)}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Claim Codes History (Searchable + Paginated) */}
+          {(() => {
+            const allCodes = overview.claimCodes || [];
+            const activeCount = allCodes.filter((c) => c.status === 'active').length;
+            const claimedCount = allCodes.length - activeCount;
+            const q = codeSearch.trim().toLowerCase();
+            const filteredCodes = allCodes.filter((entry) => {
+              if (codeFilter !== 'all' && entry.status !== codeFilter) return false;
+              if (!q) return true;
+              return (
+                String(entry.code || '').toLowerCase().includes(q) ||
+                String(entry.orderNote || '').toLowerCase().includes(q) ||
+                String(entry.customerHint || '').toLowerCase().includes(q) ||
+                String(entry.claimedByPhone || '').toLowerCase().includes(q)
+              );
+            });
 
-            <div
-              style={{
-                display: 'flex',
-                gap: '6px',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                marginBottom: '12px',
-                paddingBottom: '10px',
-                borderBottom: '1px dashed var(--kraft-border)',
-                fontSize: '0.74rem',
-                color: 'var(--cocoa)',
-              }}
-            >
-              <span>Bulk Print Select:</span>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                onClick={() => selectActiveForBulk(4)}
-              >
-                Top 4 Active
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                onClick={() => selectActiveForBulk(6)}
-              >
-                Top 6 Active
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                onClick={() => selectActiveForBulk(9)}
-              >
-                Top 9 Active
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                onClick={() => selectActiveForBulk(null)}
-              >
-                All Active
-              </button>
-              {bulkSelectedCodes.length > 0 && (
-                <button
-                  type="button"
-                  className="btn-outline"
-                  style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                  onClick={() => setBulkSelectedCodes([])}
+            const CODES_PER_PAGE = 8;
+            const totalPages = Math.max(1, Math.ceil(filteredCodes.length / CODES_PER_PAGE));
+            const safePage = Math.min(codePage, totalPages);
+            const startIdx = (safePage - 1) * CODES_PER_PAGE;
+            const pagedCodes = filteredCodes.slice(startIdx, startIdx + CODES_PER_PAGE);
+
+            return (
+              <div className="brand-card no-print" style={{ padding: '18px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                    marginBottom: '10px',
+                  }}
                 >
-                  Clear ({bulkSelectedCodes.length})
-                </button>
-              )}
-            </div>
+                  <h4 style={{ margin: 0, fontSize: '0.96rem' }}>
+                    Recent Order Claim Codes ({filteredCodes.length})
+                  </h4>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {[
+                      { id: 'all', label: `All (${allCodes.length})` },
+                      { id: 'active', label: `Active (${activeCount})` },
+                      { id: 'claimed', label: `Claimed (${claimedCount})` },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={codeFilter === f.id ? 'btn-primary' : 'btn-outline'}
+                        style={{ padding: '4px 10px', fontSize: '0.73rem', borderRadius: '999px' }}
+                        onClick={() => {
+                          setCodeFilter(f.id);
+                          setCodePage(1);
+                        }}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div style={{ display: 'grid', gap: '8px' }}>
-              {overview.claimCodes
-                .filter((entry) => codeFilter === 'all' || entry.status === codeFilter)
-                .map((entry) => {
-                const isActive = entry.status === 'active';
-                const isBulkChecked = bulkSelectedCodes.includes(entry.code);
-                return (
+                {/* Search Box for QR Codes */}
+                <div style={{ position: 'relative', marginBottom: '10px' }}>
+                  <Search
+                    size={15}
+                    style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--taupe)' }}
+                  />
+                  <input
+                    className="input-field"
+                    style={{ padding: '8px 12px 8px 34px', fontSize: '0.83rem' }}
+                    placeholder="Search QR code, buyer name, note, or phone..."
+                    value={codeSearch}
+                    onChange={(e) => {
+                      setCodeSearch(e.target.value);
+                      setCodePage(1);
+                    }}
+                  />
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    marginBottom: '12px',
+                    paddingBottom: '10px',
+                    borderBottom: '1px dashed var(--kraft-border)',
+                    fontSize: '0.74rem',
+                    color: 'var(--cocoa)',
+                  }}
+                >
+                  <span>Bulk Print Select:</span>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                    onClick={() => selectActiveForBulk(4)}
+                  >
+                    Top 4 Active
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                    onClick={() => selectActiveForBulk(6)}
+                  >
+                    Top 6 Active
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                    onClick={() => selectActiveForBulk(9)}
+                  >
+                    Top 9 Active
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                    onClick={() => selectActiveForBulk(null)}
+                  >
+                    All Active
+                  </button>
+                  {bulkSelectedCodes.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                      onClick={() => setBulkSelectedCodes([])}
+                    >
+                      Clear ({bulkSelectedCodes.length})
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gap: '7px' }}>
+                  {pagedCodes.length === 0 && (
+                    <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '16px', fontSize: '0.84rem' }}>
+                      No matching QR codes found.
+                    </div>
+                  )}
+
+                  {pagedCodes.map((entry) => {
+                    const isActive = entry.status === 'active';
+                    const isBulkChecked = bulkSelectedCodes.includes(entry.code);
+                    return (
+                      <div
+                        key={entry.code}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '10px',
+                          flexWrap: 'wrap',
+                          padding: '9px 11px',
+                          borderRadius: '12px',
+                          background: isQrModalOpen && selectedCode?.code === entry.code ? 'var(--bg-kraft)' : '#F8F4EC',
+                          border: `1px solid ${isBulkChecked ? 'var(--sage)' : 'var(--kraft-border)'}`,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isBulkChecked}
+                          onChange={() => toggleBulkCode(entry.code)}
+                          title="Include in A4 Bulk Print Sheet"
+                          style={{ width: '16px', height: '16px', accentColor: 'var(--sage)', cursor: 'pointer' }}
+                        />
+                        <div style={{ cursor: 'pointer', flex: 1, minWidth: '140px' }} onClick={() => openQrModal(entry)}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <strong style={{ letterSpacing: '0.05em', fontSize: '0.9rem' }}>{entry.code}</strong>
+                            <span
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                background: isActive ? 'var(--sage-soft)' : '#EAE3D8',
+                                color: isActive ? 'var(--sage)' : 'var(--cocoa)',
+                              }}
+                            >
+                              {isActive ? 'ACTIVE' : `CLAIMED (${entry.claimedByPhone})`}
+                            </span>
+                          </div>
+                          {(entry.orderNote || entry.customerHint) && (
+                            <div style={{ fontSize: '0.76rem', color: 'var(--cocoa)', marginTop: '2px' }}>
+                              {[entry.orderNote, entry.customerHint].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '6px 10px', fontSize: '0.76rem' }}
+                            onClick={() => openQrModal(entry)}
+                          >
+                            <Eye size={13} />
+                            View QR
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-outline"
+                            style={{ padding: '6px 9px', color: 'var(--danger)' }}
+                            onClick={() => handleDeleteCode(entry.code)}
+                            title="Delete code"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Pagination Bar */}
+                {filteredCodes.length > CODES_PER_PAGE && (
                   <div
-                    key={entry.code}
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '10px',
+                      gap: '8px',
                       flexWrap: 'wrap',
-                      padding: '10px 12px',
-                      borderRadius: '12px',
-                      background: selectedCode?.code === entry.code ? 'var(--bg-kraft)' : '#F8F4EC',
-                      border: `1px solid ${isBulkChecked ? 'var(--sage)' : 'var(--kraft-border)'}`,
+                      marginTop: '12px',
+                      paddingTop: '10px',
+                      borderTop: '1px dashed var(--kraft-border)',
+                      fontSize: '0.76rem',
+                      color: 'var(--cocoa)',
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={isBulkChecked}
-                      onChange={() => toggleBulkCode(entry.code)}
-                      title="Include in A4 Bulk Print Sheet"
-                      style={{ width: '16px', height: '16px', accentColor: 'var(--sage)', cursor: 'pointer' }}
-                    />
-                    <div style={{ cursor: 'pointer', flex: 1 }} onClick={() => setSelectedCode(entry)}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <strong style={{ letterSpacing: '0.05em' }}>{entry.code}</strong>
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: isActive ? 'var(--sage-soft)' : '#EAE3D8',
-                            color: isActive ? 'var(--sage)' : 'var(--cocoa)',
-                          }}
-                        >
-                          {isActive ? 'ACTIVE' : `CLAIMED (${entry.claimedByPhone})`}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--cocoa)', marginTop: '2px' }}>
-                        {entry.orderNote}
-                        {entry.customerHint ? ` • ${entry.customerHint}` : ''}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <span>
+                      Showing {startIdx + 1}–{Math.min(startIdx + CODES_PER_PAGE, filteredCodes.length)} of{' '}
+                      {filteredCodes.length}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <button
                         type="button"
                         className="btn-outline"
-                        style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-                        onClick={() => setSelectedCode(entry)}
+                        style={{ padding: '5px 9px', fontSize: '0.75rem' }}
+                        disabled={safePage <= 1}
+                        onClick={() => setCodePage((p) => Math.max(1, p - 1))}
                       >
-                        View QR
+                        <ChevronLeft size={14} />
+                        Prev
                       </button>
+                      <span style={{ fontWeight: 700, color: 'var(--espresso)', padding: '0 4px' }}>
+                        Page {safePage} / {totalPages}
+                      </span>
                       <button
                         type="button"
                         className="btn-outline"
-                        style={{ padding: '6px 9px', color: 'var(--danger)' }}
-                        onClick={() => handleDeleteCode(entry.code)}
-                        title="Delete code"
+                        style={{ padding: '5px 9px', fontSize: '0.75rem' }}
+                        disabled={safePage >= totalPages}
+                        onClick={() => setCodePage((p) => Math.min(totalPages, p + 1))}
                       >
-                        <Trash2 size={14} />
+                        Next
+                        <ChevronRight size={14} />
                       </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
