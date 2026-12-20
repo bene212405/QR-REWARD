@@ -745,6 +745,128 @@ export function AdminPanel({ onSettingsUpdated }) {
     a.click();
   };
 
+  const exportCustomersExcelCsv = (customersList) => {
+    const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const row = (cols) => cols.map(escape).join(',');
+    const lines = [];
+
+    // Section 1: Customer List Summary
+    lines.push(row(['=== CUSTOMER LIST ===']));
+    lines.push(
+      row([
+        'Customer Name',
+        'Mobile Number',
+        'FB / IG Handle',
+        'Occasion / Note',
+        'Current Stamps',
+        'Completed Bouquets',
+        'Pending Orders',
+        'Completed Orders',
+        '3rd Mini Status',
+        '6/6 Reward Voucher',
+        'Card / Reward Expiry',
+        'Joined Date',
+      ])
+    );
+    for (const c of customersList) {
+      const stamps = c.stamps || [];
+      const orders = c.orders || [];
+      const pendingOrders = orders.filter((o) => !o.done).length;
+      const doneOrders = orders.filter((o) => o.done).length;
+      const miniStatus =
+        stamps.length >= 3
+          ? c.miniRewardClaimed
+            ? `Claimed (${formatShortDate(c.miniRewardClaimedAt) || 'Yes'})`
+            : `Ready (${c.miniRewardVoucher || 'Pending'})`
+          : 'Not yet';
+      const expiry =
+        stamps.length >= 6 && c.rewardExpiresAt
+          ? `Reward until ${formatShortDate(c.rewardExpiresAt)}`
+          : c.cardExpiresAt
+            ? `Card until ${formatShortDate(c.cardExpiresAt)}`
+            : 'No expiry';
+      lines.push(
+        row([
+          c.name,
+          c.phone,
+          c.socialHandle || '',
+          c.occasionNote || '',
+          `${stamps.length}/6`,
+          c.completedFlowers || 0,
+          pendingOrders,
+          doneOrders,
+          miniStatus,
+          c.rewardVoucher || '',
+          expiry,
+          formatDateTime(c.createdAt),
+        ])
+      );
+    }
+
+    // Section 2: Orders & Checklist
+    lines.push('');
+    lines.push(row(['=== ORDERS & CHECKLIST ===']));
+    lines.push(
+      row(['Customer Name', 'Mobile Number', 'Order Details', 'Status', 'Deadline', 'Added At', 'Completed At'])
+    );
+    let hasAnyOrders = false;
+    for (const c of customersList) {
+      for (const o of c.orders || []) {
+        hasAnyOrders = true;
+        lines.push(
+          row([
+            c.name,
+            c.phone,
+            o.item,
+            o.done ? 'Nagawa na (Done)' : 'Pending',
+            o.deadline || 'No deadline',
+            formatDateTime(o.createdAt),
+            o.completedAt ? formatDateTime(o.completedAt) : '',
+          ])
+        );
+      }
+    }
+    if (!hasAnyOrders) {
+      lines.push(row(['No orders listed yet.']));
+    }
+
+    // Section 3: Stamps History
+    lines.push('');
+    lines.push(row(['=== STAMPS HISTORY ===']));
+    lines.push(row(['Customer Name', 'Mobile Number', 'Stamp #', 'Source', 'Claim Code', 'Order Note', 'Stamped At']));
+    let hasAnyStamps = false;
+    for (const c of customersList) {
+      (c.stamps || []).forEach((st, idx) => {
+        hasAnyStamps = true;
+        lines.push(
+          row([
+            c.name,
+            c.phone,
+            `#${idx + 1}`,
+            st.source === 'qr-claim' ? 'QR Claim' : 'Manual',
+            st.code || '',
+            st.note || '',
+            formatDateTime(st.stampedAt),
+          ])
+        );
+      });
+    }
+    if (!hasAnyStamps) {
+      lines.push(row(['No active stamps yet.']));
+    }
+
+    // UTF-8 BOM so Microsoft Excel opens special characters cleanly
+    const csvContent = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fuzzmade-customers-orders-stamps-${toLocalYmd(new Date())}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${customersList.length} customer(s), orders, & stamps for Excel.`);
+  };
+
   if (!adminPin || !overview) {
     return (
       <div className="brand-card" style={{ padding: '28px 22px', maxWidth: '420px', margin: '0 auto' }}>
@@ -1538,6 +1660,22 @@ export function AdminPanel({ onSettingsUpdated }) {
                 <UserPlus size={15} />
                 {showAddCustomer ? 'Close' : 'Add Customer'}
               </button>
+              {(overview.customers || []).length > 0 && (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '10px 13px', fontSize: '0.83rem' }}
+                  onClick={() =>
+                    exportCustomersExcelCsv(
+                      customerViewMode === 'deadlines' ? filteredCustomers : displayedCustomers
+                    )
+                  }
+                  title="Export Customer List, Orders & Stamps to Excel CSV"
+                >
+                  <Download size={15} />
+                  Export Excel
+                </button>
+              )}
             </div>
 
             {/* Quick Add Customer Form */}
@@ -2109,52 +2247,15 @@ export function AdminPanel({ onSettingsUpdated }) {
           );
         });
 
-        const exportCsv = () => {
-          const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-          const header = ['Timestamp', 'Action', 'Actor', 'Target', 'Details'].join(',');
-          const rows = filteredLogs.map((l) =>
-            [l.timestamp, l.action, l.actor, l.target, l.details].map(escape).join(',')
-          );
-          const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `fuzzmade-audit-records-${new Date().toISOString().slice(0, 10)}.csv`;
-          a.click();
-          URL.revokeObjectURL(url);
-        };
-
         return (
           <div className="brand-card no-print" style={{ padding: '20px' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '10px',
-                flexWrap: 'wrap',
-                marginBottom: '12px',
-              }}
-            >
-              <div>
-                <h3 className="font-serif-brand" style={{ margin: 0, fontSize: '1.35rem' }}>
-                  Audit Records
-                </h3>
-                <div style={{ fontSize: '0.78rem', color: 'var(--cocoa)', marginTop: '2px' }}>
-                  Tracks every stamp, QR generation, reward redemption, expiry, and admin edit.
-                </div>
+            <div style={{ marginBottom: '12px' }}>
+              <h3 className="font-serif-brand" style={{ margin: 0, fontSize: '1.35rem' }}>
+                Audit Records
+              </h3>
+              <div style={{ fontSize: '0.78rem', color: 'var(--cocoa)', marginTop: '2px' }}>
+                Tracks every stamp, QR generation, reward redemption, expiry, and admin edit.
               </div>
-              {filteredLogs.length > 0 && (
-                <button
-                  type="button"
-                  className="btn-outline"
-                  style={{ padding: '7px 12px', fontSize: '0.78rem' }}
-                  onClick={exportCsv}
-                >
-                  <Download size={14} />
-                  Export CSV ({filteredLogs.length})
-                </button>
-              )}
             </div>
 
             <div style={{ display: 'grid', gap: '10px', marginBottom: '14px' }}>
