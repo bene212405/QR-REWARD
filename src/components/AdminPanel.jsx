@@ -3,8 +3,10 @@ import QRCode from 'qrcode';
 import {
   CalendarClock,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardList,
   Copy,
   Download,
@@ -344,6 +346,8 @@ export function AdminPanel({ onSettingsUpdated }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [customerFilter, setCustomerFilter] = useState('all'); // 'all' | 'pending' | 'urgent'
   const [customerViewMode, setCustomerViewMode] = useState('by-customer'); // 'by-customer' | 'deadlines'
+  const [customerPage, setCustomerPage] = useState(1);
+  const [expandedCustomerPhone, setExpandedCustomerPhone] = useState(null);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
@@ -643,6 +647,8 @@ export function AdminPanel({ onSettingsUpdated }) {
     setNewCustPhone('');
     setNewCustSocial('');
     setShowAddCustomer(false);
+    setCustomerPage(1);
+    setExpandedCustomerPhone(data.customer.phone);
     showToast(`Added ${data.customer.name}! You can now list their orders below.`);
     fetchOverview(adminPin);
   };
@@ -1634,6 +1640,18 @@ export function AdminPanel({ onSettingsUpdated }) {
             return da.localeCompare(db);
           });
 
+        const CUSTOMERS_PER_PAGE = 8;
+        const totalCustPages = Math.max(1, Math.ceil(displayedCustomers.length / CUSTOMERS_PER_PAGE));
+        const safeCustPage = Math.min(customerPage, totalCustPages);
+        const custStartIdx = (safeCustPage - 1) * CUSTOMERS_PER_PAGE;
+        const pagedCustomers = displayedCustomers.slice(custStartIdx, custStartIdx + CUSTOMERS_PER_PAGE);
+
+        const QUEUE_PER_PAGE = 10;
+        const totalQueuePages = Math.max(1, Math.ceil(allPendingQueue.length / QUEUE_PER_PAGE));
+        const safeQueuePage = Math.min(customerPage, totalQueuePages);
+        const queueStartIdx = (safeQueuePage - 1) * QUEUE_PER_PAGE;
+        const pagedQueue = allPendingQueue.slice(queueStartIdx, queueStartIdx + QUEUE_PER_PAGE);
+
         return (
           <div className="brand-card no-print" style={{ padding: '20px' }}>
             {/* Search + Add Customer Toggle */}
@@ -1648,7 +1666,10 @@ export function AdminPanel({ onSettingsUpdated }) {
                   style={{ paddingLeft: '36px' }}
                   placeholder="Search customer, phone, or order..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCustomerPage(1);
+                  }}
                 />
               </div>
               <button
@@ -1746,15 +1767,21 @@ export function AdminPanel({ onSettingsUpdated }) {
                   type="button"
                   className={customerViewMode === 'by-customer' ? 'btn-primary' : 'btn-outline'}
                   style={{ padding: '5px 11px', fontSize: '0.75rem', borderRadius: '999px' }}
-                  onClick={() => setCustomerViewMode('by-customer')}
+                  onClick={() => {
+                    setCustomerViewMode('by-customer');
+                    setCustomerPage(1);
+                  }}
                 >
-                  By Customer
+                  By Customer ({displayedCustomers.length})
                 </button>
                 <button
                   type="button"
                   className={customerViewMode === 'deadlines' ? 'btn-primary' : 'btn-outline'}
                   style={{ padding: '5px 11px', fontSize: '0.75rem', borderRadius: '999px' }}
-                  onClick={() => setCustomerViewMode('deadlines')}
+                  onClick={() => {
+                    setCustomerViewMode('deadlines');
+                    setCustomerPage(1);
+                  }}
                 >
                   <CalendarClock size={13} />
                   Deadlines Queue ({allPendingQueue.length})
@@ -1773,7 +1800,10 @@ export function AdminPanel({ onSettingsUpdated }) {
                       type="button"
                       className={customerFilter === f.id ? 'btn-sage' : 'btn-outline'}
                       style={{ padding: '4px 10px', fontSize: '0.73rem', borderRadius: '999px' }}
-                      onClick={() => setCustomerFilter(f.id)}
+                      onClick={() => {
+                        setCustomerFilter(f.id);
+                        setCustomerPage(1);
+                      }}
                     >
                       {f.label}
                     </button>
@@ -1784,12 +1814,12 @@ export function AdminPanel({ onSettingsUpdated }) {
 
             {customerViewMode === 'deadlines' ? (
               <div style={{ display: 'grid', gap: '8px' }}>
-                {allPendingQueue.length === 0 ? (
+                {pagedQueue.length === 0 ? (
                   <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '20px', fontSize: '0.86rem' }}>
                     Walang pending orders! Lahat ng listed orders ay nagawa na.
                   </div>
                 ) : (
-                  allPendingQueue.map(({ customer: c, order }) => {
+                  pagedQueue.map(({ customer: c, order }) => {
                     const badge = getDeadlineBadge(order.deadline, order.done);
                     return (
                       <div
@@ -1859,119 +1889,216 @@ export function AdminPanel({ onSettingsUpdated }) {
                     );
                   })
                 )}
+
+                {allPendingQueue.length > QUEUE_PER_PAGE && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      marginTop: '6px',
+                      paddingTop: '10px',
+                      borderTop: '1px dashed var(--kraft-border)',
+                      fontSize: '0.76rem',
+                      color: 'var(--cocoa)',
+                    }}
+                  >
+                    <span>
+                      Showing {queueStartIdx + 1}–{Math.min(queueStartIdx + QUEUE_PER_PAGE, allPendingQueue.length)} of{' '}
+                      {allPendingQueue.length}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        style={{ padding: '5px 9px', fontSize: '0.75rem' }}
+                        disabled={safeQueuePage <= 1}
+                        onClick={() => setCustomerPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft size={14} />
+                        Prev
+                      </button>
+                      <span style={{ fontWeight: 700, color: 'var(--espresso)', padding: '0 4px' }}>
+                        Page {safeQueuePage} / {totalQueuePages}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        style={{ padding: '5px 9px', fontSize: '0.75rem' }}
+                        disabled={safeQueuePage >= totalQueuePages}
+                        onClick={() => setCustomerPage((p) => Math.min(totalQueuePages, p + 1))}
+                      >
+                        Next
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {displayedCustomers.length === 0 && (
+              <div style={{ display: 'grid', gap: '9px' }}>
+                {pagedCustomers.length === 0 && (
                   <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '18px' }}>
                     No customers found. Click <strong>Add Customer</strong> above to add one!
                   </div>
                 )}
 
-                {displayedCustomers.map((c) => {
+                {pagedCustomers.map((c) => {
                   const count = c.stamps.length;
                   const isFull = count >= 6;
                   const orders = sortOrders(c.orders || []);
-                  const pendingCount = orders.filter((o) => !o.done).length;
+                  const pendingOrders = orders.filter((o) => !o.done);
+                  const pendingCount = pendingOrders.length;
+                  const nextUrgentBadge =
+                    pendingOrders[0] && pendingOrders[0].deadline
+                      ? getDeadlineBadge(pendingOrders[0].deadline, false)
+                      : null;
                   const draft = orderDraftByPhone[c.phone] || { item: '', deadline: '' };
+                  const isExpanded = expandedCustomerPhone === c.phone;
 
                   return (
                     <div
                       key={c.phone}
                       style={{
-                        background: '#F9F5ED',
-                        border: `1px solid ${isFull ? 'var(--gold)' : 'var(--kraft-border)'}`,
-                        borderRadius: '16px',
-                        padding: '14px',
+                        background: isExpanded ? '#FBF7EF' : '#F9F5ED',
+                        border: `1px solid ${isFull ? 'var(--gold)' : isExpanded ? 'var(--taupe)' : 'var(--kraft-border)'}`,
+                        borderRadius: '15px',
+                        padding: '12px 14px',
                       }}
                     >
+                      {/* Compact Clickable Summary Header */}
                       <div
+                        onClick={() =>
+                          setExpandedCustomerPhone((prev) => (prev === c.phone ? null : c.phone))
+                        }
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
-                          alignItems: 'flex-start',
+                          alignItems: 'center',
                           gap: '10px',
                           flexWrap: 'wrap',
+                          cursor: 'pointer',
                         }}
                       >
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 700, fontSize: '1rem' }}>{c.name}</span>
+                        <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 700, fontSize: '0.97rem' }}>{c.name}</span>
                             {orders.length > 0 && (
                               <span
                                 style={{
-                                  fontSize: '0.69rem',
+                                  fontSize: '0.68rem',
                                   fontWeight: 700,
-                                  padding: '2px 8px',
+                                  padding: '2px 7px',
                                   borderRadius: '999px',
                                   background: pendingCount > 0 ? '#FDF3DC' : 'var(--sage-soft)',
                                   color: pendingCount > 0 ? '#9D6A1A' : '#3F5234',
                                   border: `1px solid ${pendingCount > 0 ? '#E1BD75' : '#A6BA96'}`,
                                 }}
                               >
-                                {pendingCount > 0 ? `${pendingCount} to make` : 'All orders done'}
+                                {pendingCount > 0 ? `${pendingCount} to make` : 'All done'}
+                              </span>
+                            )}
+                            {nextUrgentBadge && nextUrgentBadge.urgency <= 1 && (
+                              <span
+                                style={{
+                                  fontSize: '0.67rem',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  background: nextUrgentBadge.bg,
+                                  color: nextUrgentBadge.color,
+                                  border: `1px solid ${nextUrgentBadge.border}`,
+                                }}
+                              >
+                                {nextUrgentBadge.label}
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: '0.82rem', color: 'var(--cocoa)' }}>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--cocoa)', marginTop: '2px' }}>
                             {c.phone}
                             {c.socialHandle ? ` • ${c.socialHandle}` : ''}
+                            {c.occasionNote ? ` • ${c.occasionNote}` : ''}
                           </div>
-                          {c.occasionNote && (
-                            <div style={{ fontSize: '0.76rem', color: 'var(--sage)', marginTop: '3px', fontWeight: 600 }}>
-                              Note: {c.occasionNote}
-                            </div>
-                          )}
                         </div>
 
-                        <div style={{ textAlign: 'right' }}>
-                          <div
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '5px',
-                              background: isFull ? 'var(--gold-soft)' : 'var(--bg-kraft)',
-                              padding: '4px 10px',
-                              borderRadius: '999px',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                            }}
-                          >
-                            <Sparkles size={13} />
-                            {count} / 6
-                          </div>
-                          {c.rewardVoucher && (
-                            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#9D6A1A', marginTop: '4px' }}>
-                              Voucher: {c.rewardVoucher}
-                            </div>
-                          )}
-                          {count >= 3 && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{ textAlign: 'right' }}>
                             <div
                               style={{
-                                fontSize: '0.72rem',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                background: isFull ? 'var(--gold-soft)' : 'var(--bg-kraft)',
+                                padding: '4px 9px',
+                                borderRadius: '999px',
+                                fontSize: '0.78rem',
                                 fontWeight: 700,
-                                color: c.miniRewardClaimed ? 'var(--sage)' : '#5D483A',
-                                marginTop: '3px',
                               }}
                             >
-                              {c.miniRewardClaimed
-                                ? `3rd Mini Claimed${c.miniRewardClaimedAt ? ` (${formatShortDate(c.miniRewardClaimedAt)})` : ''}`
-                                : c.miniRewardVoucher
-                                  ? `3rd Mini Ready: ${c.miniRewardVoucher}`
-                                  : '3rd Mini Ready'}
+                              <Sparkles size={12} />
+                              {count} / 6
                             </div>
-                          )}
-                          {(c.rewardExpiresAt || c.cardExpiresAt) && (
-                            <div style={{ fontSize: '0.71rem', color: 'var(--cocoa)', marginTop: '3px' }}>
-                              {isFull && c.rewardExpiresAt
-                                ? `Reward valid until ${formatShortDate(c.rewardExpiresAt)}`
-                                : c.cardExpiresAt
-                                  ? `Card valid until ${formatShortDate(c.cardExpiresAt)}`
-                                  : ''}
-                            </div>
-                          )}
+                            {isExpanded && c.rewardVoucher && (
+                              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#9D6A1A', marginTop: '3px' }}>
+                                Voucher: {c.rewardVoucher}
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '9px',
+                              border: '1px solid var(--kraft-border)',
+                              background: '#FFFFFF',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'var(--espresso)',
+                            }}
+                            title={isExpanded ? 'Collapse details' : 'Expand orders & stamps'}
+                          >
+                            {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                          </span>
                         </div>
                       </div>
+
+                      {/* Expanded Details: Validity, Orders Checklist, & Stamp Controls */}
+                      {isExpanded && (
+                        <>
+                          {(count >= 3 || c.rewardExpiresAt || c.cardExpiresAt) && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                gap: '10px',
+                                flexWrap: 'wrap',
+                                marginTop: '8px',
+                                fontSize: '0.73rem',
+                                color: 'var(--cocoa)',
+                              }}
+                            >
+                              {count >= 3 && (
+                                <span style={{ fontWeight: 700, color: c.miniRewardClaimed ? 'var(--sage)' : '#5D483A' }}>
+                                  {c.miniRewardClaimed
+                                    ? `3rd Mini Claimed${c.miniRewardClaimedAt ? ` (${formatShortDate(c.miniRewardClaimedAt)})` : ''}`
+                                    : c.miniRewardVoucher
+                                      ? `3rd Mini Ready: ${c.miniRewardVoucher}`
+                                      : '3rd Mini Ready'}
+                                </span>
+                              )}
+                              {(c.rewardExpiresAt || c.cardExpiresAt) && (
+                                <span>
+                                  {isFull && c.rewardExpiresAt
+                                    ? `Reward valid until ${formatShortDate(c.rewardExpiresAt)}`
+                                    : c.cardExpiresAt
+                                      ? `Card valid until ${formatShortDate(c.cardExpiresAt)}`
+                                      : ''}
+                                </span>
+                              )}
+                            </div>
+                          )}
 
                       {/* Orders Checklist & Deadline per Customer */}
                       <div
@@ -2222,9 +2349,58 @@ export function AdminPanel({ onSettingsUpdated }) {
                           <Trash2 size={13} />
                         </button>
                       </div>
+                        </>
+                      )}
                     </div>
                   );
                 })}
+
+                {displayedCustomers.length > CUSTOMERS_PER_PAGE && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      marginTop: '6px',
+                      paddingTop: '10px',
+                      borderTop: '1px dashed var(--kraft-border)',
+                      fontSize: '0.76rem',
+                      color: 'var(--cocoa)',
+                    }}
+                  >
+                    <span>
+                      Showing {custStartIdx + 1}–{Math.min(custStartIdx + CUSTOMERS_PER_PAGE, displayedCustomers.length)} of{' '}
+                      {displayedCustomers.length}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        style={{ padding: '5px 9px', fontSize: '0.75rem' }}
+                        disabled={safeCustPage <= 1}
+                        onClick={() => setCustomerPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft size={14} />
+                        Prev
+                      </button>
+                      <span style={{ fontWeight: 700, color: 'var(--espresso)', padding: '0 4px' }}>
+                        Page {safeCustPage} / {totalCustPages}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        style={{ padding: '5px 9px', fontSize: '0.75rem' }}
+                        disabled={safeCustPage >= totalCustPages}
+                        onClick={() => setCustomerPage((p) => Math.min(totalCustPages, p + 1))}
+                      >
+                        Next
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
