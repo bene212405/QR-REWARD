@@ -326,7 +326,7 @@ export function AdminPanel({ onSettingsUpdated }) {
   const [orderNote, setOrderNote] = useState('');
   const [customerHint, setCustomerHint] = useState('');
   const [batchCountInput, setBatchCountInput] = useState('1');
-  const [codeFilter, setCodeFilter] = useState('all'); // 'all' | 'active' | 'claimed'
+  const [codeSection, setCodeSection] = useState('active'); // 'active' | 'claimed'
   const [codeSearch, setCodeSearch] = useState('');
   const [codePage, setCodePage] = useState(1);
   const [selectedCode, setSelectedCode] = useState(null);
@@ -531,6 +531,7 @@ export function AdminPanel({ onSettingsUpdated }) {
       const data = await res.json();
       setOrderNote('');
       setCustomerHint('');
+      setCodeSection('active');
       setCodePage(1);
       if (data.created?.length === 1 && data.created[0]) {
         openQrModal(data.created[0]);
@@ -1393,14 +1394,11 @@ export function AdminPanel({ onSettingsUpdated }) {
             );
           })()}
 
-          {/* Claim Codes History (Searchable + Paginated, Zero Checkboxes) */}
+          {/* Separated Active QR Codes & Claimed QR Codes */}
           {(() => {
             const allCodes = overview.claimCodes || [];
-            const activeCount = allCodes.filter((c) => c.status === 'active').length;
-            const claimedCount = allCodes.length - activeCount;
             const q = codeSearch.trim().toLowerCase();
-            const filteredCodes = allCodes.filter((entry) => {
-              if (codeFilter !== 'all' && entry.status !== codeFilter) return false;
+            const matchesSearch = (entry) => {
               if (!q) return true;
               return (
                 String(entry.code || '').toLowerCase().includes(q) ||
@@ -1408,16 +1406,23 @@ export function AdminPanel({ onSettingsUpdated }) {
                 String(entry.customerHint || '').toLowerCase().includes(q) ||
                 String(entry.claimedByPhone || '').toLowerCase().includes(q)
               );
-            });
+            };
 
+            const activeCodes = allCodes.filter((c) => c.status === 'active' && matchesSearch(c));
+            const claimedCodes = allCodes.filter((c) => c.status !== 'active' && matchesSearch(c));
+            const totalActive = allCodes.filter((c) => c.status === 'active').length;
+            const totalClaimed = allCodes.length - totalActive;
+
+            const activeList = codeSection === 'active' ? activeCodes : claimedCodes;
             const CODES_PER_PAGE = 8;
-            const totalPages = Math.max(1, Math.ceil(filteredCodes.length / CODES_PER_PAGE));
+            const totalPages = Math.max(1, Math.ceil(activeList.length / CODES_PER_PAGE));
             const safePage = Math.min(codePage, totalPages);
             const startIdx = (safePage - 1) * CODES_PER_PAGE;
-            const pagedCodes = filteredCodes.slice(startIdx, startIdx + CODES_PER_PAGE);
+            const pagedCodes = activeList.slice(startIdx, startIdx + CODES_PER_PAGE);
 
             return (
               <div className="brand-card no-print" style={{ padding: '18px' }}>
+                {/* Dedicated Switcher: Active QRs vs Claimed QRs */}
                 <div
                   style={{
                     display: 'flex',
@@ -1425,36 +1430,47 @@ export function AdminPanel({ onSettingsUpdated }) {
                     alignItems: 'center',
                     gap: '8px',
                     flexWrap: 'wrap',
-                    marginBottom: '10px',
+                    marginBottom: '12px',
+                    paddingBottom: '10px',
+                    borderBottom: '1px dashed var(--kraft-border)',
                   }}
                 >
-                  <h4 style={{ margin: 0, fontSize: '0.96rem' }}>
-                    Recent Order Claim Codes ({filteredCodes.length})
-                  </h4>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {[
-                      { id: 'all', label: `All (${allCodes.length})` },
-                      { id: 'active', label: `Active (${activeCount})` },
-                      { id: 'claimed', label: `Claimed (${claimedCount})` },
-                    ].map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        className={codeFilter === f.id ? 'btn-primary' : 'btn-outline'}
-                        style={{ padding: '4px 10px', fontSize: '0.73rem', borderRadius: '999px' }}
-                        onClick={() => {
-                          setCodeFilter(f.id);
-                          setCodePage(1);
-                        }}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      className={codeSection === 'active' ? 'btn-sage' : 'btn-outline'}
+                      style={{ padding: '6px 13px', fontSize: '0.78rem', borderRadius: '999px' }}
+                      onClick={() => {
+                        setCodeSection('active');
+                        setCodePage(1);
+                      }}
+                    >
+                      <QrCode size={14} />
+                      Active QRs ({q ? `${activeCodes.length}/${totalActive}` : totalActive})
+                    </button>
+                    <button
+                      type="button"
+                      className={codeSection === 'claimed' ? 'btn-primary' : 'btn-outline'}
+                      style={{ padding: '6px 13px', fontSize: '0.78rem', borderRadius: '999px' }}
+                      onClick={() => {
+                        setCodeSection('claimed');
+                        setCodePage(1);
+                      }}
+                    >
+                      <Check size={14} />
+                      Claimed QRs ({q ? `${claimedCodes.length}/${totalClaimed}` : totalClaimed})
+                    </button>
                   </div>
+
+                  <span style={{ fontSize: '0.74rem', color: 'var(--cocoa)', fontWeight: 600 }}>
+                    {codeSection === 'active'
+                      ? 'Unused codes ready for delivery'
+                      : 'Already scanned by customers'}
+                  </span>
                 </div>
 
-                {/* Clean Quick Print by Quantity (Latest Active QRs) */}
-                {activeCount > 0 && (
+                {/* Clean Quick Print by Quantity (Only shown in Active QRs tab) */}
+                {codeSection === 'active' && totalActive > 0 && (
                   <div
                     style={{
                       display: 'flex',
@@ -1477,14 +1493,14 @@ export function AdminPanel({ onSettingsUpdated }) {
                       <input
                         type="number"
                         min={1}
-                        max={activeCount}
+                        max={totalActive}
                         className="input-field"
                         value={printQtyInput}
                         onChange={(e) => setPrintQtyInput(e.target.value)}
                         style={{ width: '68px', padding: '5px 8px', fontSize: '0.8rem', textAlign: 'center', fontWeight: 700 }}
                         aria-label="Number of active QRs to print"
                       />
-                      <span style={{ fontSize: '0.72rem', color: 'var(--cocoa)' }}>of {activeCount} active</span>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--cocoa)' }}>of {totalActive} active</span>
                     </div>
                     <button
                       type="button"
@@ -1507,7 +1523,11 @@ export function AdminPanel({ onSettingsUpdated }) {
                   <input
                     className="input-field"
                     style={{ padding: '8px 12px 8px 34px', fontSize: '0.83rem' }}
-                    placeholder="Search QR code, buyer name, note, or phone..."
+                    placeholder={
+                      codeSection === 'active'
+                        ? 'Search active QR code, buyer name, or note...'
+                        : 'Search claimed QR code, customer phone, or note...'
+                    }
                     value={codeSearch}
                     onChange={(e) => {
                       setCodeSearch(e.target.value);
@@ -1518,8 +1538,12 @@ export function AdminPanel({ onSettingsUpdated }) {
 
                 <div style={{ display: 'grid', gap: '7px' }}>
                   {pagedCodes.length === 0 && (
-                    <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '16px', fontSize: '0.84rem' }}>
-                      No matching QR codes found.
+                    <div style={{ textAlign: 'center', color: 'var(--cocoa)', padding: '18px', fontSize: '0.84rem' }}>
+                      {q
+                        ? `No matching ${codeSection} QR codes found.`
+                        : codeSection === 'active'
+                          ? 'No active QR codes yet. Generate above when packing orders!'
+                          : 'No claimed QR codes yet.'}
                     </div>
                   )}
 
@@ -1537,7 +1561,7 @@ export function AdminPanel({ onSettingsUpdated }) {
                           padding: '9px 11px',
                           borderRadius: '12px',
                           background: isQrModalOpen && selectedCode?.code === entry.code ? 'var(--bg-kraft)' : '#F8F4EC',
-                          border: '1px solid var(--kraft-border)',
+                          border: `1px solid ${isActive ? 'var(--kraft-border)' : '#DFD4C4'}`,
                         }}
                       >
                         <div style={{ cursor: 'pointer', flex: 1, minWidth: '140px' }} onClick={() => openQrModal(entry)}>
@@ -1555,6 +1579,11 @@ export function AdminPanel({ onSettingsUpdated }) {
                             >
                               {isActive ? 'ACTIVE' : `CLAIMED (${entry.claimedByPhone})`}
                             </span>
+                            {!isActive && entry.claimedAt && (
+                              <span style={{ fontSize: '0.7rem', color: 'var(--cocoa)' }}>
+                                • {formatDateTime(entry.claimedAt)}
+                              </span>
+                            )}
                           </div>
                           {(entry.orderNote || entry.customerHint) && (
                             <div style={{ fontSize: '0.76rem', color: 'var(--cocoa)', marginTop: '2px' }}>
@@ -1588,7 +1617,7 @@ export function AdminPanel({ onSettingsUpdated }) {
                 </div>
 
                 {/* Pagination Bar */}
-                {filteredCodes.length > CODES_PER_PAGE && (
+                {activeList.length > CODES_PER_PAGE && (
                   <div
                     style={{
                       display: 'flex',
@@ -1604,8 +1633,8 @@ export function AdminPanel({ onSettingsUpdated }) {
                     }}
                   >
                     <span>
-                      Showing {startIdx + 1}–{Math.min(startIdx + CODES_PER_PAGE, filteredCodes.length)} of{' '}
-                      {filteredCodes.length}
+                      Showing {startIdx + 1}–{Math.min(startIdx + CODES_PER_PAGE, activeList.length)} of{' '}
+                      {activeList.length}
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <button
